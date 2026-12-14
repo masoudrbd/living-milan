@@ -3,7 +3,7 @@
 # (optional: none else). The files come from a prebuilt bundle attached to the release "site-bundle"
 # (living-milan-upload.tgz: the static app, the preview pages and the production pages), so the job does not rebuild or rebake.
 #
-#   mode=preview      app -> /public/wp-content/living-milan/ and pages -> /public/wp-content/preview-living-milan/
+#   mode=preview      app -> wp-content/living-milan/ and pages -> wp-content/preview-living-milan/ (this account's SFTP root is /public/wp-content)
 #   mode=production   first downloads the 7 live files it will replace (kept as a workflow artifact for 90 days),
 #                     then uploads the 20 production files into /public. Needs confirm=PUBLISH.
 # dry_run (default true) connects and lists what would be uploaded, and uploads nothing.
@@ -15,7 +15,7 @@ on:
       mode:
         description: "preview or production"
         type: choice
-        options: [preview, production]
+        options: [preview, production, probe, relocate]
         default: preview
       dry_run:
         description: "Dry run: connect and list, upload nothing"
@@ -57,10 +57,17 @@ jobs:
         run: |
           lf() { lftp --env-password -u "$SFTP_USER" -p "${SFTP_PORT:-22}" -e "set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 60; set cmd:fail-exit yes; $1; bye" "sftp://$SFTP_HOST"; }
           cd bundle
-          if [ "$MODE" = preview ]; then
-            lf "mkdir -p -f /public/wp-content/living-milan; mirror -R --only-newer --parallel=4 --verbose=1 $DRY app-living-milan /public/wp-content/living-milan"
-            lf "mkdir -p -f /public/wp-content/preview-living-milan; mirror -R --only-newer --verbose=1 $DRY preview-living-milan /public/wp-content/preview-living-milan"
+          if [ "$MODE" = probe ]; then
+            lf "pwd; cls -1 /; cls -1 /public; cls -1 /public/wp-content; cls -1 /public/wp-content/public/wp-content 2>/dev/null"
+          elif [ "$MODE" = relocate ]; then
+            # one-off: the account is rooted at the web folder wp-content, so an earlier run created public/wp-content/<dir> inside it; rename (not delete) to <dir>
+            for d in living-milan preview-living-milan; do lf "rename /public/wp-content/$d /$d"; done
+          elif [ "$MODE" = preview ]; then
+            lf "mkdir -p -f /living-milan; mirror -R --only-newer --parallel=4 --verbose=1 $DRY app-living-milan /living-milan"
+            lf "mkdir -p -f /preview-living-milan; mirror -R --only-newer --verbose=1 $DRY preview-living-milan /preview-living-milan"
           else
+            # this SFTP account is rooted at /public/wp-content, so it cannot reach the web root /public
+            lf "cls -1 /index.html" >/dev/null 2>&1 || { echo "::error::this SFTP account is not rooted at the web root (no /index.html): production needs an account rooted at /public"; exit 1; }
             mkdir -p ../remote-backup
             for f in index.html it/index.html fa/index.html projects/index.html it/projects/index.html fa/projects/index.html sitemap-0.xml; do
               mkdir -p "../remote-backup/$(dirname "$f")"; lf "get /public/$f -o ../remote-backup/$f"
