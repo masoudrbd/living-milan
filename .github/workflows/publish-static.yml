@@ -57,6 +57,8 @@ jobs:
       SFTP_PORT: ${{ secrets.SFTP_PORT }}
       SFTP_USER: ${{ secrets.SFTP_USER }}
       LFTP_PASSWORD: ${{ secrets.SFTP_PASS }}
+      SFTP_ROOT_USER: ${{ secrets.SFTP_ROOT_USER }}
+      SFTP_ROOT_PASS: ${{ secrets.SFTP_ROOT_PASS }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7

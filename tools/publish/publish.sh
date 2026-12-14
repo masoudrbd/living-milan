@@ -8,7 +8,7 @@ set -euo pipefail
 MODE=${MODE:?}; DRY=${DRY:-}; TRANSPORT=${TRANSPORT:-auto}; PORT=${SFTP_PORT:-22}
 # production (and its backups) uses the second account, rooted at the web root /public; everything else uses the wp-content account
 if [ "$MODE" = production ] || [ "$MODE" = probe-root ]; then
-  SFTP_USER=\${SFTP_ROOT_USER:?SFTP_ROOT_USER secret is not set}; LFTP_PASSWORD=\${SFTP_ROOT_PASS:?SFTP_ROOT_PASS secret is not set}
+  SFTP_USER=${SFTP_ROOT_USER:?SFTP_ROOT_USER secret is not set}; LFTP_PASSWORD=${SFTP_ROOT_PASS:?SFTP_ROOT_PASS secret is not set}
 fi
 NETRC=$(mktemp); trap 'rm -f "$NETRC"' EXIT
 (umask 077; printf 'machine %s login %s password %s\n' "$SFTP_HOST" "$SFTP_USER" "$LFTP_PASSWORD" > "$NETRC")
