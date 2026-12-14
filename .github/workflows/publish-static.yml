@@ -61,7 +61,7 @@ jobs:
             lf "pwd; cls -1 /; cls -1 /public; cls -1 /public/wp-content; cls -1 /public/wp-content/public/wp-content 2>/dev/null"
           elif [ "$MODE" = relocate ]; then
             # one-off: the account is rooted at the web folder wp-content, so an earlier run created public/wp-content/<dir> inside it; rename (not delete) to <dir>
-            for d in living-milan preview-living-milan; do lf "rename /public/wp-content/$d /$d"; done
+            for d in living-milan preview-living-milan; do lf "mv /public/wp-content/$d /$d"; done
           elif [ "$MODE" = preview ]; then
             lf "mkdir -p -f /living-milan; mirror -R --only-newer --parallel=4 --verbose=1 $DRY app-living-milan /living-milan"
             lf "mkdir -p -f /preview-living-milan; mirror -R --only-newer --verbose=1 $DRY preview-living-milan /preview-living-milan"
