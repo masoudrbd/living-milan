@@ -385,11 +385,42 @@ def parse_num(s):
 # OSM buildings lookup for heights, levels, names, and building type
 OB = []
 for g, btype, nm, ht, lv, rs in L.get('osm_building', []):
-    h = parse_num(ht)
+    h = parse_num(ht); tagged = h is not None
     fl = parse_num(lv)
     if h is None and fl: h = fl * 3.2 + 1.2
-    OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or ''))
+    OB.append((g, g.representative_point(), btype or '', nm or '', h, fl, rs or '', tagged))
 OTREE = STRtree([x[1] for x in OB]) if OB else None
+
+# The tallest a building may be drawn: bake.json "maxHeight", for a city with towers taller than the default allows
+MAXH = float(BAKE.get('maxHeight', 120))
+
+# OSM building parts (building:part with height, min_height or levels): towers on podiums, spires, overhangs. A footprint
+# that holds parts is drawn as its parts.
+PARTS = []
+for g, t in L.get('part', []):
+    if g.is_empty or g.area < 1: continue
+    h, lv, mh, ml = parse_num(t.get('height')), parse_num(t.get('building:levels')), parse_num(t.get('min_height')), parse_num(t.get('building:min_level'))
+    if mh is None and ml: mh = ml * 3.2
+    if h is None and lv: h = lv * 3.2 + (1.2 if not ml else 0)
+    PARTS.append((g if g.is_valid else g.buffer(0), h, mh or 0.0, t.get('name', '')))
+PTREE = STRtree([x[0].representative_point() for x in PARTS]) if PARTS else None
+
+# Measured heights from a local survey, optional: polygons with "h" (metres above ground) in <geo>/misc/heights.geojson,
+# which a city's own bake.sh can write. They are used where OpenStreetMap does not tag a height.
+HINT = []
+if os.path.exists(GEO + '/misc/heights.geojson'):
+    for f in json.load(open(GEO + '/misc/heights.geojson', encoding='utf8'))['features']:
+        try: g = to_local(shapely.geometry.shape(f['geometry'])); hh = float(f['properties']['h'])
+        except Exception: continue
+        if hh > 1.5 and not g.is_empty: HINT.append((g if g.is_valid else g.buffer(0), hh))
+HINTS = STRtree([x[0] for x in HINT]) if HINT else None
+def hint_height(g, area):
+    if HINTS is None: return None
+    w = s_ = 0.0
+    for j in HINTS.query(g, predicate='intersects'):
+        a = shapely.intersection(g, HINT[j][0]).area
+        if a > 0.3 * min(area, HINT[j][0].area): w += a; s_ += a * HINT[j][1]
+    return s_ / w if w > 0.4 * area else None
 
 rows = con.execute(f"select height, num_floors, min_height, roof_shape, subtype, class, has_parts, name, wkb from '{GEO}/overture/building.parquet'").fetchall()
 bg = shapely.from_wkb([bytes(r[8]) for r in rows]) if rows else np.array([], dtype=object)
@@ -400,7 +431,7 @@ bt = np.floor(cent / TILE).astype(int) if len(bg) else np.zeros((0, 2), int)
 BYT = collections.defaultdict(list)
 for k, (a, b) in enumerate(bt): BYT[(int(a), int(b))].append(k)
 BAREA = shapely.area(bg) if len(bg) else np.zeros(0)
-log('overture buildings', len(rows), 'osm buildings', len(OB), 'areas', len(HOODS))
+log('overture buildings', len(rows), 'osm buildings', len(OB), 'parts', len(PARTS), 'height hints', len(HINT), 'areas', len(HOODS), 'max height', MAXH)
 
 def hood_at(x, n):
     r = HTREE.query(shapely.points(x, n), predicate='within'); return HOODS[r[0]][0] if len(r) else ''
@@ -491,7 +522,7 @@ CANOPY_DENSITY = {'wood': 18.0, 'park': 28.0, 'reserve': 34.0, 'golf': 48.0, 'sc
 
 def building_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; ox, on = x0 + 500, n0 + 500; bx = box(x0, n0, x0 + TILE, n0 + TILE)
-    B, M = BMesh(), BMesh(); names = {}; info = []; tall = []
+    B, M = BMesh(), BMesh(); names = {}; info = []; tall = []; used_parts = set()
     bld_geoms = []
     def emit_mid(foot, z0, top, sty, r, tint=0):
         o = obb(foot)
@@ -513,18 +544,20 @@ def building_tile(tx, ty):
         hgt, fl, minh, rs, sub, cls, parts, name, _ = rows[k]; g = bg[k]; x, n = cent[k]
         if BAREA[k] < 12: continue
         bld_geoms.append(g)
-        osm_h, osm_fl, osm_nm, osm_ty = None, None, '', ''
+        osm_h, osm_fl, osm_nm, osm_ty, osm_tag = None, None, '', '', None
         if OTREE is not None:
             hits = OTREE.query(g, predicate='intersects')
             for j in hits:
-                _, _, bt_, nm_, h_, fl_, _ = OB[j]
+                _, _, bt_, nm_, h_, fl_, _, tg_ = OB[j]
                 if nm_ and not osm_nm: osm_nm = nm_
                 if bt_ and bt_ != 'yes' and not osm_ty: osm_ty = bt_
                 if h_ and (osm_h is None or h_ > osm_h): osm_h = h_
+                if h_ and tg_ and (osm_tag is None or h_ > osm_tag): osm_tag = h_
                 if fl_ and (osm_fl is None or fl_ > osm_fl): osm_fl = fl_
         nm = name or osm_nm or ''
         bcls = cls or osm_ty or ''
-        h = float(hgt) if (hgt and hgt > 2) else osm_h
+        # a height tagged in OpenStreetMap, then a measured one from the city's survey, then Overture's, then from levels
+        h = osm_tag or hint_height(g, BAREA[k]) or (float(hgt) if (hgt and hgt > 2) else osm_h)
         floors = fl or osm_fl
         if h is None and floors: h = float(floors) * 3.2 + 1.2
         hood = hood_at(x, n)
@@ -538,8 +571,22 @@ def building_tile(tx, ty):
             elif BAREA[k] < 45: h = 3.4
             elif BAREA[k] < 240: h = 6.8 + rnd01(x, n) * 2.2
             else: h = 8.0
-        h = float(np.clip(h, 2.6, 120)); r = rnd01(x, n)
+        h = float(np.clip(h, 2.6, MAXH)); r = rnd01(x, n)
         lm = landmark(nm)
+        pk = [j for j in (PTREE.query(g, predicate='contains') if PTREE is not None else []) if j not in used_parts]
+        if pk:
+            for j in pk:
+                used_parts.add(j); pg, ph, pmh, pnm = PARTS[j]; ph = float(np.clip(ph if ph else h, 2.6, MAXH)); pmh = float(min(pmh, ph - 1))
+                plm = landmark(pnm or nm)
+                for p in polys(pg):
+                    c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min())
+                    sty_name, tint = plm if plm else (style(hood, ph, p.area, bcls, sub or '', r), 0)
+                    ps = p.simplify(0.35)
+                    if ps.geom_type != 'Polygon' or not ps.is_valid: ps = p
+                    v, t = extrude(ps, z0 + pmh, z0 + ph, 4.0 if pmh < 0.5 else 0.0); B.add(v, z0, STY[sty_name], r, t, z0 + ph, ox, on, tint)
+                    rec(*p.bounds, z0 + pmh, z0 + ph, pnm or nm); emit_mid(p, z0 + pmh, z0 + ph, STY[sty_name], r, tint)
+            # parts that cover most of the footprint replace it; otherwise the footprint stands too, as the base
+            if sum(PARTS[j][0].area for j in pk) > 0.5 * BAREA[k]: continue
         for p in polys(g):
             c = shapely.get_coordinates(p); z0 = float(height(c[:, 0], c[:, 1]).min()); area = p.area
             sty_name, tint = lm if lm else (style(hood, h, area, bcls, sub or '', r), 0)
