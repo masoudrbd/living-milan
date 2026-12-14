@@ -2,5 +2,38 @@
   "osm": "https://download.geofabrik.de/europe/italy/nord-ovest/nord-ovest-latest.osm.pbf",
   "gtfs": [
     "https://dati.comune.milano.it/gtfs.zip"
+  ],
+  "maxHeight": 260,
+  "landmarks": [
+    [
+      "^Duomo di Milano$|^Cattedrale Metropolitana",
+      "stone",
+      3
+    ],
+    [
+      "Torre (Unicredit|Isozaki|Allianz|Hadid|Generali|Libeskind|PwC|Diamante|Solaria|Gioia)|^Palazzo Lombardia|^Torre Lombardia|^Gioia 22|^UniCredit$",
+      "glass",
+      0
+    ],
+    [
+      "Grattacielo Pirelli|Torre Galfa|Torre Breda",
+      "modern",
+      0
+    ],
+    [
+      "Bosco Verticale|Torre Velasca|Torre Garibaldi",
+      "concrete",
+      0
+    ],
+    [
+      "Castello Sforzesco|Torre del Filarete|Basilica di Sant'Ambrogio|Santa Maria delle Grazie",
+      "brick",
+      0
+    ],
+    [
+      "Galleria Vittorio Emanuele|Teatro alla Scala|Palazzo Reale|Stazione (di )?Milano Centrale|^Milano Centrale$|Arco della Pace|Palazzo Marino",
+      "stone",
+      0
+    ]
   ]
 }
