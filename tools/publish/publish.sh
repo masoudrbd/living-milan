@@ -6,6 +6,10 @@
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 MODE=${MODE:?}; DRY=${DRY:-}; TRANSPORT=${TRANSPORT:-auto}; PORT=${SFTP_PORT:-22}
+# production (and its backups) uses the second account, rooted at the web root /public; everything else uses the wp-content account
+if [ "$MODE" = production ] || [ "$MODE" = probe-root ]; then
+  SFTP_USER=\${SFTP_ROOT_USER:?SFTP_ROOT_USER secret is not set}; LFTP_PASSWORD=\${SFTP_ROOT_PASS:?SFTP_ROOT_PASS secret is not set}
+fi
 NETRC=$(mktemp); trap 'rm -f "$NETRC"' EXIT
 (umask 077; printf 'machine %s login %s password %s\n' "$SFTP_HOST" "$SFTP_USER" "$LFTP_PASSWORD" > "$NETRC")
 
@@ -50,6 +54,11 @@ cd bundle
 case "$MODE" in
   probe)
     [ "$USE" = lftp ] && retry 3 lf "pwd; cls -1 /" || echo "probe needs lftp" ;;
+  probe-root)
+    # read-only: what the web-root account sees
+    [ "$USE" = lftp ] || { echo "probe-root needs lftp"; exit 1; }
+    retry 3 lf "pwd; cls -1 /; echo ---; cls -1 /index.html /wp-content /wp-content/maritime-monitor /wp-content/preview /projects /sitemap-0.xml /.htaccess /.htaccess-wpbak; echo ---; cls -l /index.html /projects/index.html /sitemap-0.xml"  || true
+    retry 3 lf "cls -1 /public" || echo "(no /public under this account's root: good, it is rooted at the web root)" ;;
   preview)
     mirror_up app-living-milan /living-milan
     mirror_up preview-living-milan /preview-living-milan ;;

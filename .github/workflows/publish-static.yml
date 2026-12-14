@@ -18,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "preview, production (needs confirm), or probe"
+        description: "preview, production (needs confirm), probe (list the wp-content account), probe-root (list the web-root account)"
         type: choice
-        options: [preview, production, probe]
+        options: [preview, production, probe, probe-root]
         default: preview
       dry_run:
         description: "Dry run: connect and list, upload nothing"
