@@ -1,0 +1,72 @@
+[
+ {
+  "id": "area-c",
+  "name": "Area C gates and charge hours",
+  "provider": "Comune di Milano / AMAT",
+  "category": "roads",
+  "docs": "https://dati.comune.milano.it/dataset/ds82_infogeo_varchi_elettronici_localizzazione_",
+  "endpoint": "https://dati.comune.milano.it/dataset/4cad1605-8225-4ecd-9b82-868b3af453e5/resource/fa8fcc31-1722-4a50-a0ae-ce7b9c0d0361/download/ingressi_areac_varchi.geojson",
+  "dataType": "GeoJSON points, plus the published timetable",
+  "coverage": "Cerchia dei Bastioni",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "one download a day",
+  "updateFrequency": "register changes rarely; status every 5 min",
+  "observedLatency": null,
+  "license": "Creative Commons Attribution (cc-by, as listed on dati.comune.milano.it); attribution to Comune di Milano / AMAT",
+  "class": "scheduled",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200: Area C entry gates with names; hours Mon-Fri 7:30-19:30, not on holidays, per comune.milano.it (updated 11/12/2026)"
+  },
+  "limitations": "In force is computed from the published rule and Milan's public holidays (national ones plus 7 December). Suspensions by ordinance are not in any feed.",
+  "adapter": "cities/milan/adapters/civic/area-c.ts"
+ },
+ {
+  "id": "area-c-entries",
+  "name": "Area C entries per day and hour",
+  "provider": "Comune di Milano",
+  "category": "roads",
+  "docs": "https://dati.comune.milano.it/",
+  "endpoint": null,
+  "dataType": "CSV/JSON, yearly files",
+  "coverage": "Area C",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "yearly",
+  "observedLatency": null,
+  "license": "Creative Commons Attribution (cc-by, as listed on dati.comune.milano.it); attribution to Comune di Milano / AMAT",
+  "class": "historical",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "CKAN search lists yearly files (2012-2016 and later); no current-day counts"
+  },
+  "limitations": "Historical only."
+ },
+ {
+  "id": "comune-realtime",
+  "name": "Comune di Milano real-time datasets (traffic, parking, lighting, events)",
+  "provider": "Comune di Milano",
+  "category": "civic",
+  "docs": "https://dati.comune.milano.it/",
+  "endpoint": "https://dati.comune.milano.it/api/3/action/package_search",
+  "dataType": "CKAN catalogue",
+  "coverage": "Comune di Milano",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published",
+  "updateFrequency": "n/a",
+  "observedLatency": null,
+  "license": "Creative Commons Attribution (cc-by, as listed on dati.comune.milano.it); attribution to Comune di Milano / AMAT",
+  "class": "static",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "CKAN API HTTP 200; no real-time dataset: \"tempo reale\" 0 results, \"semafori\" 0; parking (ds342), car-sharing areas, EV chargers (ds540), BikeMi stations and LED transition are static registers; events only per-edition lists"
+  },
+  "limitations": "Static registers could be baked as overlays instead."
+ }
+]
