@@ -1,0 +1,40 @@
+# Rebuild Living Milan's map from its sources once a week (and on demand), so the buildings, streets and transit lines
+# follow OpenStreetMap, Overture, ATM's GTFS and the Comune's data. The live feeds need no rebake: the server polls them.
+# The packed city is kept as a workflow artifact for 14 days; download it and run tools/get-city.sh <file>, or publish it
+# as a release and put its address in cities/milan/tiles.env (CITY_URL). Nothing here deploys anywhere.
+name: bake milan
+on:
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays 03:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bake-milan
+  cancel-in-progress: false
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CITY: milan
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci
+      - name: Bake
+        run: REFRESH=1 npm run bake
+      - name: Pack
+        run: sh tools/pack-city.sh && cat cities/milan/tiles.env
+      - uses: actions/upload-artifact@v4
+        with:
+          name: living-milan-city
+          path: |
+            release/*.tar
+            cities/milan/tiles.env
+          retention-days: 14

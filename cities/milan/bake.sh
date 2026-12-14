@@ -1,5 +1,5 @@
 #!/bin/sh
-# Milan's recipe: the worldwide bake (tools/bake/world.sh), with three Milan steps before it.
+# Milan's recipe: the worldwide bake (tools/bake/world.sh), with three Milan steps before it and building records after.
 #  1. Measured roof heights from the Comune di Milano (bake/heights.py) as height hints for the buildings.
 #  2. Public transport routes from OpenStreetMap (bake/osm_routes.py).
 #  3. ATM's GTFS mended (bake/transit_shapes.py): its tram and bus shapes are broken upstream, so they become the
@@ -30,4 +30,8 @@ B=$("$PY" -c "import json; b=json.load(open('$C/city.json'))['bounds']; print(f\
 U=$(cfg gtfs | head -1)
 [ -z "$U" ] || get "$U" "$G/misc/gtfs_0.zip"
 "$PY" $C/bake/transit_shapes.py "$G/misc/gtfs_0.zip" "$G/misc/osm_routes.json" "$G/misc/gtfs_9.zip"
-exec sh tools/bake/world.sh
+sh tools/bake/world.sh
+# a record for well-known buildings: the Comune's heritage list and Wikidata, beside the tiles (bake/records.py)
+mkdir -p "$G/records"; [ -z "$REFRESH" ] || rm -f "$G/records/wikidata.json"
+"$PY" $C/bake/fetch_wiki.py "$G/records" || echo "Wikidata did not answer; records carry no Wikipedia links this time"
+"$PY" $C/bake/records.py "$G/records" "$OUT"

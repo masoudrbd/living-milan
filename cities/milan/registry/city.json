@@ -20,7 +20,7 @@
    "at": "2026-12-14",
    "result": "570 MB extract downloaded and parsed by the worldwide bake"
   },
-  "limitations": "Building heights are estimated from the kind of building where OSM has no height or levels."
+  "limitations": "Tagged heights and building:part volumes are used first; elsewhere the Comune's measured roof heights, then Overture, then levels, then an estimate by kind of building."
  },
  {
   "id": "overture-buildings",
@@ -87,8 +87,123 @@
   "status": "baked",
   "tested": {
    "at": "2026-12-14",
-   "result": "HTTP 200, 27 MB zip (feed dated 2026-12-01). Only the metro shapes are usable; tram and bus shapes all sit near 0°N 4°W, so cities/milan/bake.sh rebuilds 107 tram shapes from stop positions. 5 metro + 17 tram lines drawn."
+   "result": "HTTP 200, 27 MB zip. Only the metro shapes are usable; tram and bus shapes all sit near 0°N 4°W, so the bake replaces 658 of the 753 broken shapes with the OpenStreetMap route of the same line and builds the other 95 from stop positions. 5 metro, 17 tram and 147 bus lines drawn."
   },
   "limitations": "Schedules only: ATM publishes no open GTFS-realtime vehicle positions. The atm-metro and atm-trams feeds place vehicles from this timetable."
+ },
+ {
+  "id": "comune-roof-heights",
+  "name": "Comune di Milano measured roof heights (Tetti verdi potenziali, from the DBT)",
+  "provider": "Comune di Milano",
+  "category": "Geodata",
+  "docs": "https://dati.comune.milano.it/dataset/ds1446-tetti-verdi-potenziali",
+  "endpoint": "https://dati.comune.milano.it/dataset/43414fd3-fa2e-46f0-98f8-85916d635829/resource/cc81b313-e02d-4ad9-9f6f-b0e3df3bf517/download/ds1446_tetti_verdi_potenziali.geojson",
+  "dataType": "GeoJSON roof polygons with UN_VOL_AV (volume unit height, m)",
+  "coverage": "Comune di Milano",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Rarely",
+  "observedLatency": null,
+  "license": "CC BY 4.0 (Comune di Milano open data)",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200, 57 MB; 51,038 roofs with a height, tallest 199.4 m; used as height hints where OSM tags none (cities/milan/bake/heights.py)"
+  },
+  "limitations": "Flat roofs only (it is a study of roofs that could be green), so about half the buildings. The full DBT (gisportal.comune.milano.it) answered 403 to downloads from the bake machine."
+ },
+ {
+  "id": "comune-dbt",
+  "name": "Comune di Milano topographic database (DBT 2020, unità volumetriche)",
+  "provider": "Comune di Milano",
+  "category": "Geodata",
+  "docs": "https://dati.comune.milano.it/dataset/ds2889_database-topografico-dbt-2020-shp",
+  "endpoint": "https://gisportal.comune.milano.it/download/area_download/SIT/DBT2020/DBT_2020.zip",
+  "dataType": "Shapefile, building volumes with heights",
+  "coverage": "Comune di Milano",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Every few years",
+  "observedLatency": null,
+  "license": "CC BY 4.0",
+  "class": "static",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 403 from the portal's gateway (and its ArcGIS FeatureServer) from a data-centre address"
+  },
+  "limitations": "Would give every building its measured height; try again from an Italian or residential network."
+ },
+ {
+  "id": "osm-routes",
+  "name": "OpenStreetMap public transport route relations",
+  "provider": "OpenStreetMap contributors",
+  "category": "transit",
+  "docs": "https://wiki.openstreetmap.org/wiki/Public_transport",
+  "endpoint": "https://download.geofabrik.de/europe/italy/nord-ovest/nord-ovest-latest.osm.pbf",
+  "dataType": "route=tram/bus/trolleybus/train/subway relations, joined into lines",
+  "coverage": "Milan bounds",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None",
+  "updateFrequency": "Daily",
+  "observedLatency": null,
+  "license": "ODbL 1.0",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "874 routes in the area (703 bus, 36 tram, 6 trolleybus, 16 subway, 113 train); 34 S, R and RE train lines drawn as commuter rail with route ids such as S5"
+  },
+  "limitations": "Lines are drawn at ground level, including the underground Passante."
+ },
+ {
+  "id": "milan-heritage",
+  "name": "Patrimonio architettonico del Comune di Milano",
+  "provider": "Comune di Milano / Regione Lombardia (SIRBeC)",
+  "category": "culture",
+  "docs": "https://dati.comune.milano.it/dataset/ds585_architetture_nel_comune_di_milano",
+  "endpoint": "https://dati.comune.milano.it/dataset/d251acbc-8292-45cf-b131-68f001348ebd/resource/be1c4b05-0fed-4c65-8dc6-64ec7b88c00d/download/ds585_architetture_nel_comune__u2tw-tgbu_final.csv",
+  "dataType": "CSV, 852 listed architectures with dating, style, authors, SIRBeC id",
+  "coverage": "Comune di Milano",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None",
+  "updateFrequency": "Rarely",
+  "observedLatency": null,
+  "license": "CC BY 4.0",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "764 of 852 placed on a building; shown on the building's card with a link to Lombardia Beni Culturali"
+  },
+  "limitations": "The year is the catalogue's reference date, often a century."
+ },
+ {
+  "id": "wikidata-structures",
+  "name": "Wikidata structures with a Wikipedia article or Commons picture",
+  "provider": "Wikidata / Wikimedia",
+  "category": "culture",
+  "docs": "https://query.wikidata.org/",
+  "endpoint": "https://query.wikidata.org/sparql",
+  "dataType": "SPARQL: items with coordinates in the area, filtered to architectural structures",
+  "coverage": "Milan bounds",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "Query service limits; asked for in 25 squares",
+  "updateFrequency": "Continuous; refreshed with REFRESH=1",
+  "observedLatency": null,
+  "license": "Wikidata CC0; Wikipedia text CC BY-SA, Commons pictures under each file's licence (shown on the card)",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "8,414 items, 2,372 structures kept, 1,492 placed on a building"
+  },
+  "limitations": "Matched by point in the building's box, so a few land on a neighbour or on one part of a large building."
  }
 ]
