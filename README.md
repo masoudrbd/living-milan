@@ -11,9 +11,14 @@ with its new-city guide. Part of [Living World](https://world.pja.fyi), a globe 
 ## What Milan has
 
 - **The city.** Buildings, terrain, water, streets, trees and street lamps for about 28 by 28 km around the Duomo, from the Navigli to
-  Bicocca and from San Siro to Linate, baked from OpenStreetMap, Overture Maps and open elevation tiles. Heights not recorded in
-  OpenStreetMap are estimated from the kind of building.
-- **Metro and trams.** The M1 to M5 lines and the tram network drawn from ATM's GTFS (published by AMAT for the Comune di Milano), with
+  Bicocca and from San Siro to Linate, baked from OpenStreetMap, Overture Maps and open elevation tiles. Towers keep their real heights and
+  shapes from OpenStreetMap's tagged heights and building parts (Unicredit 231 m with its spire, Allianz, Generali, PwC, Palazzo
+  Lombardia, Pirelli, Velasca, the Duomo's spire), and about 51,000 more roofs take the height the Comune di Milano measured.
+- **A card for well-known buildings.** 764 listed buildings from the Comune's heritage catalogue (dating, style, architects)
+  and about 1,500 with a Wikipedia article or a picture.
+- **Lines on their tracks.** Metro, 17 tram lines and 147 bus lines follow their real tracks and streets (OpenStreetMap routes,
+  since ATM's published tram and bus shapes are broken), and 34 suburban S, regional R and RE lines are drawn for the trains.
+- **Metro and trams.** The M1 to M5 lines and the tram network from ATM's GTFS (published by AMAT for the Comune di Milano), with
   trains and trams placed where the timetable puts them. ATM publishes no open realtime positions, so these are *scheduled*, not live.
 - **BikeMi.** About 300 stations with bikes, e-bikes and free docks, live from BikeMi's GBFS feed.
 - **Weather, rivers and air.** ARPA Lombardia's weather stations, the Seveso and Lambro gauges and the air-quality monitors
@@ -33,7 +38,7 @@ Needs Node 22.12 or newer and [uv](https://docs.astral.sh/uv/) for the bake.
 git clone https://github.com/masoudrbd/living-milan && cd living-milan
 npm install
 cp .env.example .env     # CITY=milan; no keys are needed
-npm run bake             # builds the map into web/public/city/ (about 600 MB of downloads, 4 GB of memory)
+npm run bake             # builds the map into web/public/city/ (about 700 MB of downloads, 4 GB of memory, ~30 min)
 npm run build
 npm start                # http://localhost:8787
 ```
@@ -46,9 +51,12 @@ Milan has no sea: the ship feeds run but find nothing in the area, and the engin
 
 - Metro and tram positions come from the timetable, not from the vehicles. No suburban (S) trains yet: Trenord's open GTFS has no
   shapes and was out of date when checked.
-- Building heights outside OpenStreetMap's tagged towers are estimates, so some towers come out too short.
+- Heights not in OpenStreetMap or the Comune's roof survey are estimates. The Comune's full topographic database (every
+  building's measured volume) refused downloads from the bake machine.
+- Transit lines are drawn at ground level, including the underground Passante.
 - Malpensa is about 40 km away and outside the map; its traffic shows only as aircraft in the sky.
-- No building records, tours, old maps or future buildings for Milan yet (Boston's optional layers).
+- No tours, old maps or future buildings for Milan yet (Boston's optional layers).
+- The map is rebuilt weekly by `.github/workflows/bake-milan.yml`; how to refresh and deploy: [cities/milan/REFRESH.md](cities/milan/REFRESH.md).
 
 ---
 

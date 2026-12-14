@@ -7,7 +7,8 @@ those stops. Where no route fits, the stops themselves, in order, make the line.
 so running this twice changes nothing.
 
 The suburban (S), regional (R, RE) and airport trains have no GTFS with shapes, so their OpenStreetMap routes are
-written as a small GTFS of their own (route_id = the line, as "S5"), which the bake draws as commuter rail.
+written as a small GTFS of their own, which the bake draws as commuter rail. Route ids follow Trenord's GTFS ("S5",
+"R23", and "RE_4" for RE4), so the scheduled Trenord trains (adapters/transit/trenord.ts) run on these lines.
 """
 import collections, csv, io, json, math, os, re, shutil, sys, zipfile
 import shapely
@@ -78,6 +79,7 @@ rows_r, rows_t, rows_s, seen = [], [], [], collections.Counter()
 for r in R:
     ref = r['ref'].replace(' ', '')
     if r['route'] != 'train' or not TRAIN.match(ref): continue
+    ref = re.sub(r'^RE(\d+)$', r'RE_\1', ref)
     if ref not in {x['route_id'] for x in rows_r}:
         col = r['colour'].lstrip('#') if re.fullmatch(r'#?[0-9A-Fa-f]{6}', r['colour'] or '') else ''
         rows_r.append({'route_id': ref, 'agency_id': 'osm', 'route_short_name': ref, 'route_long_name': r['name'] or ref, 'route_type': '2', 'route_color': col})
