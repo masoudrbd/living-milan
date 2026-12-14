@@ -1,4 +1,61 @@
+# Living Milan
+
+**A miniature Milan that runs on the city's live open data.** Metro and trams move on ATM's timetable, BikeMi docks fill and empty,
+aircraft come and go at Linate, and the sky, the rivers and the air follow ARPA Lombardia's sensors. Dusk falls when the sun sets over the Duomo.
+
+Living Milan is a fork of [Living Boston](https://github.com/RealMithrandir/living-boston) by [Philip Anderson](https://pja.fyi), built
+with its new-city guide. Part of [Living World](https://world.pja.fyi), a globe of places other people have built.
+
+![Central Milan around the Duomo at night, with the metro and tram lines](docs/media/milan.jpg)
+
+## What Milan has
+
+- **The city.** Buildings, terrain, water, streets, trees and street lamps for about 28 by 28 km around the Duomo, from the Navigli to
+  Bicocca and from San Siro to Linate, baked from OpenStreetMap, Overture Maps and open elevation tiles. Heights not recorded in
+  OpenStreetMap are estimated from the kind of building.
+- **Metro and trams.** The M1 to M5 lines and the tram network drawn from ATM's GTFS (published by AMAT for the Comune di Milano), with
+  trains and trams placed where the timetable puts them. ATM publishes no open realtime positions, so these are *scheduled*, not live.
+- **BikeMi.** About 300 stations with bikes, e-bikes and free docks, live from BikeMi's GBFS feed.
+- **Weather, rivers and air.** ARPA Lombardia's weather stations, the Seveso and Lambro gauges and the air-quality monitors
+  (PM10, PM2.5, NO₂, O₃), plus Sensor.Community's volunteer sensors. A PM10 day over the EU limit is noted.
+- **Area C.** The congestion-charge gates, and whether the charge is in force right now.
+- **Everything every city gets.** Aircraft around Linate with runway use on 17/35, the sky with sun, moon, planets and satellites,
+  earthquakes within 400 km, iNaturalist sightings, 48 hours of playback, search and saved views.
+
+Every item shows its source, its age, and whether it is *observed, estimated, scheduled, historical* or *simulated*. Milan's sources and
+their licences are in [cities/milan/DATA_SOURCES.md](cities/milan/DATA_SOURCES.md); everything about Milan is in `cities/milan/`.
+
+## Run it
+
+Needs Node 22.12 or newer and [uv](https://docs.astral.sh/uv/) for the bake.
+
+```sh
+git clone https://github.com/masoudrbd/living-milan && cd living-milan
+npm install
+cp .env.example .env     # CITY=milan; no keys are needed
+npm run bake             # builds the map into web/public/city/ (about 600 MB of downloads, 4 GB of memory)
+npm run build
+npm start                # http://localhost:8787
+```
+
+`npm run dev` gives hot reload on port 5173. Optional: a free `SOCRATA_APP_TOKEN` raises the rate limit for the ARPA feeds on dati.lombardia.it.
+
+Milan has no sea: the ship feeds run but find nothing in the area, and the engine's sea plane sits below the city's ground.
+
+## Known limits (Milan)
+
+- Metro and tram positions come from the timetable, not from the vehicles. No suburban (S) trains yet: Trenord's open GTFS has no
+  shapes and was out of date when checked.
+- Building heights outside OpenStreetMap's tagged towers are estimates, so some towers come out too short.
+- Malpensa is about 40 km away and outside the map; its traffic shows only as aircraft in the sky.
+- No building records, tours, old maps or future buildings for Milan yet (Boston's optional layers).
+
+---
+
+*The rest of this README is Living Boston's, and describes the engine and its reference city, Boston. Boston's numbers are Boston's.*
+
 # Living Boston
+
 
 **A miniature Boston that runs on the real city's data.** Trains, buses, ships and planes move where they really are.
 The harbor rises with the tide gauge. Dusk falls when the sun sets over the city.
