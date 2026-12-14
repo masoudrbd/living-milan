@@ -87,7 +87,7 @@
   "status": "baked",
   "tested": {
    "at": "2026-12-14",
-   "result": "HTTP 200, 27 MB zip (feed dated 2026-12-01) with shapes.txt; metro, tram and bus lines drawn by the bake"
+   "result": "HTTP 200, 27 MB zip (feed dated 2026-12-01). Only the metro shapes are usable; tram and bus shapes all sit near 0°N 4°W, so cities/milan/bake.sh rebuilds 107 tram shapes from stop positions. 5 metro + 17 tram lines drawn."
   },
   "limitations": "Schedules only: ATM publishes no open GTFS-realtime vehicle positions. The atm-metro and atm-trams feeds place vehicles from this timetable."
  }
