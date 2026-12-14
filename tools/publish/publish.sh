@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Upload the unpacked bundle (./bundle) over SFTP. Env: MODE (preview|production|probe), DRY ("" or --dry-run),
 # TRANSPORT (auto|lftp|curl), SFTP_HOST, SFTP_PORT, SFTP_USER, LFTP_PASSWORD.
-# This account is rooted at /public/wp-content, so preview folders are /living-milan and /preview-living-milan.
+# Preview/watchdog use the wp-content account (rooted at /public/wp-content): folders /living-milan and /preview-living-milan.
+# Production and its backups use the web-root account (home holds /public): paths /public/...
 # Never deletes anything remote. Every network step is retried; lftp mirrors resume (--continue); curl is the fallback.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -55,20 +56,19 @@ case "$MODE" in
   probe)
     [ "$USE" = lftp ] && retry 3 lf "pwd; cls -1 /" || echo "probe needs lftp" ;;
   probe-root)
-    # read-only: what the web-root account sees
+    # read-only: what the web-root account sees (its home holds /public, the web root)
     [ "$USE" = lftp ] || { echo "probe-root needs lftp"; exit 1; }
-    retry 3 lf "pwd; cls -1 /; echo ---; cls -1 /index.html /wp-content /wp-content/maritime-monitor /wp-content/preview /projects /sitemap-0.xml /.htaccess /.htaccess-wpbak; echo ---; cls -l /index.html /projects/index.html /sitemap-0.xml"  || true
-    retry 3 lf "cls -1 /public" || echo "(no /public under this account's root: good, it is rooted at the web root)" ;;
+    retry 3 lf "pwd; cls -1 /; echo --- /public; cls -1 /public; echo --- key paths; cls -1 /public/index.html /public/.htaccess /public/.htaccess-wpbak /public/sitemap-0.xml /public/wp-content /public/wp-content/maritime-monitor /public/wp-content/preview /public/wp-content/living-milan /public/wp-content/preview-living-milan /public/projects /public/it /public/fa /public/og; echo --- sizes; cls -l /public/index.html /public/projects/index.html /public/sitemap-0.xml" ;;
   preview)
     mirror_up app-living-milan /living-milan
     mirror_up preview-living-milan /preview-living-milan ;;
   production)
-    # this account is rooted at /public/wp-content, so it cannot reach the web root /public: refuse unless /index.html exists at its root
-    if [ "$USE" = lftp ]; then retry 3 lf "cls -1 /index.html" >/dev/null 2>&1 || { echo "::error::this SFTP account is not rooted at the web root (no /index.html): production needs an account rooted at /public"; exit 1; }; fi
+    # production needs the web-root account (home holds /public). Refuse to run if /public/index.html or /public/wp-content is not there.
+    if [ "$USE" = lftp ]; then retry 3 lf "cls -1 /public/index.html /public/wp-content" >/dev/null || { echo "::error::this SFTP account cannot see /public/index.html and /public/wp-content; production needs the web-root account"; exit 1; }; fi
     mkdir -p ../remote-backup
-    for f in index.html it/index.html fa/index.html projects/index.html it/projects/index.html fa/projects/index.html sitemap-0.xml; do get_one "/$f" "../remote-backup/$f"; done
+    for f in index.html it/index.html fa/index.html projects/index.html it/projects/index.html fa/projects/index.html sitemap-0.xml; do get_one "/public/$f" "../remote-backup/$f"; done
     find ../remote-backup -type f | sort
-    mirror_up stage / ;;
+    mirror_up stage /public ;;
   *) echo "unknown mode $MODE" >&2; exit 2 ;;
 esac
 echo "upload finished"

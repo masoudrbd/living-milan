@@ -4,10 +4,11 @@
 # (living-milan-upload.tgz: the static app, the preview pages and the production pages); the job does not rebuild or rebake.
 #
 #   mode=preview      app -> wp-content/living-milan/ and pages -> wp-content/preview-living-milan/ (this account's SFTP root is /public/wp-content)
-#   mode=production   downloads the 7 live files it will replace (kept as an artifact for 90 days), then uploads the 20 files of
-#                     production-files.txt into /public. MANUAL ONLY and needs confirm=PUBLISH. The current SFTP account cannot reach /public,
-#                     so the job stops with an error until it runs with an account rooted at the web root.
-#   mode=probe        lists the SFTP root, uploads nothing
+#   mode=production   uses the SECOND account (secrets SFTP_ROOT_USER / SFTP_ROOT_PASS, home holds /public): downloads the 7 live files it
+#                     will replace from /public (kept as an artifact for 90 days), then uploads the 20 files of production-files.txt into
+#                     /public and verifies them over HTTPS. MANUAL ONLY, needs confirm=PUBLISH; the watchdog never starts it.
+#   mode=probe        lists the wp-content account root, uploads nothing
+#   mode=probe-root   read-only listing of the web-root account (/public, index.html, wp-content, maritime-monitor)
 # dry_run (default true) connects and lists, uploads nothing. Nothing here ever deletes a remote file.
 # Robustness: every network step is retried with backoff; lftp mirrors resume (--continue) and fall back to curl;
 # an HTTPS check of the result fails the run if a file is missing, short or wrongly encoded; a job summary is written, and
