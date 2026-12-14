@@ -1,0 +1,123 @@
+{
+  "v": 1,
+  "id": "milan",
+  "name": "Milan",
+  "title": "Living Milan",
+  "region": "Milan and its metropolitan area",
+  "description": "A miniature Milan, from the Duomo to the Navigli and Linate, moving with the live data of the city and the sky above it.",
+  "tz": "Europe/Rome",
+  "center": { "lat": 45.4642, "lon": 9.19 },
+  "bounds": { "south": 45.3383, "west": 9.0107, "north": 45.5901, "east": 9.3693 },
+  "air": { "lat": 45.45, "lon": 9.24, "nm": 40 },
+  "airport": {
+    "icao": "LIML",
+    "iata": "LIN",
+    "name": "Milano Linate",
+    "lat": 45.4451,
+    "lon": 9.2767,
+    "groundM": 108,
+    "geoidM": 42,
+    "runways": [
+      ["17", 45.456215, 9.275867, "35", 45.434307, 9.278228]
+    ]
+  },
+  "units": "metric",
+  "view": {
+    "open": { "x": 150, "z": -300, "dist": 4800, "az": 20, "tilt": 30 },
+    "openPhone": { "x": 150, "z": -300, "dist": 6400, "az": 20, "tilt": 32 }
+  },
+  "places": [
+    [
+      "Duomo",
+      { "x": 150, "z": 10, "dist": 1600, "az": 20, "tilt": 34 }
+    ],
+    [
+      "Whole city",
+      { "x": 0, "z": 0, "dist": 30800, "az": 0, "tilt": 50 }
+    ],
+    [
+      "Castello Sforzesco",
+      { "x": -820, "z": -700, "dist": 1700, "az": 40, "tilt": 34 }
+    ],
+    [
+      "Brera",
+      { "x": -160, "z": -860, "dist": 1600, "az": 0, "tilt": 38 }
+    ],
+    [
+      "Porta Nuova & Bosco Verticale",
+      { "x": 40, "z": -2260, "dist": 2200, "az": 20, "tilt": 30 }
+    ],
+    [
+      "Stazione Centrale",
+      { "x": 1110, "z": -2440, "dist": 1900, "az": 340, "tilt": 34 }
+    ],
+    [
+      "CityLife",
+      { "x": -2690, "z": -1540, "dist": 1900, "az": 60, "tilt": 30 }
+    ],
+    [
+      "Navigli & Darsena",
+      { "x": -1090, "z": 1410, "dist": 2200, "az": 0, "tilt": 36 }
+    ],
+    [
+      "San Siro",
+      { "x": -5150, "z": -1550, "dist": 1900, "az": 30, "tilt": 36 }
+    ],
+    [
+      "Linate Airport",
+      { "x": 6770, "z": 2130, "dist": 5000, "az": 300, "tilt": 34 }
+    ]
+  ],
+  "labels": {
+    "water": [
+      ["Darsena", -980, 1280, 4],
+      ["Naviglio Grande", -2030, 1530, 8],
+      ["Naviglio Pavese", -1330, 2690, 8],
+      ["Naviglio Martesana", 2190, -3540, 8],
+      ["Idroscalo", 8040, 360, 20]
+    ],
+    "squares": "^(Piazza (del Duomo|della Scala|Cordusio|San Babila|Gae Aulenti|Castello|Cadorna|Sempione|XXIV Maggio|della Repubblica|Duca d'Aosta|Leonardo da Vinci|Tre Torri|Piola|Loreto|Lima|Cinque Giornate|Missori|Vetra|Sant'Ambrogio|Affari|Mercanti|Fontana|Beccaria|Oberdan|Argentina)|Largo (Cairoli|La Foppa|Augusto)|Corso Como)\\b"
+  },
+  "text": {
+    "searchHint": "Try “Duomo”, “Navigli”, “M1”, “BikeMi” or “Linate”.",
+    "picture": "Central Milan and the Duomo as a 3D miniature",
+    "credits": [
+      "City form: © ",
+      ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+      " (ODbL), Overture Maps Foundation. Transit lines: ATM timetables published as GTFS by AMAT for the ",
+      ["Comune di Milano", "https://dati.comune.milano.it/"],
+      ". Aircraft: ",
+      ["adsb.fi", "https://adsb.fi/"],
+      " and ",
+      ["adsb.lol", "https://adsb.lol/"],
+      " (ODbL). Weather: ",
+      ["Open-Meteo", "https://open-meteo.com/"],
+      " (CC BY 4.0). Science: ",
+      ["iNaturalist", "https://www.inaturalist.org/"],
+      ", CelesTrak. ",
+      " Metro and tram positions: ATM timetables (scheduled, not live) from the ",
+      ["Comune di Milano", "https://dati.comune.milano.it/"],
+      ". Bike share: ",
+      ["BikeMi", "https://bikemi.com/"],
+      " (GBFS, CC BY 4.0). Weather, rivers and air: ",
+      ["ARPA Lombardia", "https://www.arpalombardia.it/"],
+      " via ",
+      ["dati.lombardia.it", "https://www.dati.lombardia.it/"],
+      " (CC0). Community air sensors: ",
+      ["Sensor.Community", "https://sensor.community/"],
+      " (ODbL). Area C gates: Comune di Milano (CC BY)."
+    ],
+    "standing": "An independent experiment. Not affiliated with or endorsed by ATM, the Comune di Milano or any data provider. Not for navigation, safety or travel decisions.",
+    "bikeshare": "BikeMi",
+    "layers": {
+      "rail": "Metro & trams",
+      "commuter": "Suburban trains",
+      "speed": "Area C gates & road speeds"
+    }
+  },
+  "repo": "https://github.com/masoudrbd/living-milan",
+  "by": {
+    "name": "Masoud Banafsheh",
+    "url": "https://masoudbanafsheh.com"
+  }
+}

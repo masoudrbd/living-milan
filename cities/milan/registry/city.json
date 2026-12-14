@@ -1,0 +1,94 @@
+[
+ {
+  "id": "osm-geofabrik",
+  "name": "OpenStreetMap (Geofabrik Nord-Ovest Italy extract)",
+  "provider": "OpenStreetMap contributors / Geofabrik",
+  "category": "Geodata",
+  "docs": "https://download.geofabrik.de/europe/italy/nord-ovest.html",
+  "endpoint": "https://download.geofabrik.de/europe/italy/nord-ovest/nord-ovest-latest.osm.pbf",
+  "dataType": "Streets, rail, land use, water, building footprints and heights, places",
+  "coverage": "North-west Italy (Lombardy, Piedmont, Liguria, Aosta Valley); clipped to the Milan bounds",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Daily",
+  "observedLatency": null,
+  "license": "ODbL 1.0, attribution required (© OpenStreetMap contributors)",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "570 MB extract downloaded and parsed by the worldwide bake"
+  },
+  "limitations": "Building heights are estimated from the kind of building where OSM has no height or levels."
+ },
+ {
+  "id": "overture-buildings",
+  "name": "Overture Maps buildings and water",
+  "provider": "Overture Maps Foundation",
+  "category": "Geodata",
+  "docs": "https://docs.overturemaps.org/guides/buildings/",
+  "endpoint": "s3://overturemaps-us-west-2/release/",
+  "dataType": "Building footprints and heights, water",
+  "coverage": "Milan bounds",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Monthly",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (buildings include OpenStreetMap data); other themes CDLA Permissive 2.0",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Read with DuckDB by the worldwide bake"
+  },
+  "limitations": "Few footprints carry a height; the rest are estimated."
+ },
+ {
+  "id": "terrarium-elevation",
+  "name": "Terrarium elevation tiles (AWS Open Data)",
+  "provider": "Mapzen / AWS Open Data (Copernicus, SRTM and other sources)",
+  "category": "Geodata",
+  "docs": "https://registry.opendata.aws/terrain-tiles/",
+  "endpoint": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/",
+  "dataType": "Ground elevation, z13 PNG tiles",
+  "coverage": "Milan bounds",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Static",
+  "observedLatency": null,
+  "license": "Various open licenses with attribution; see https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+  "class": "static",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Fetched and resampled to a 10 m ground raster by the bake"
+  },
+  "limitations": "About 30 m source resolution; Milan is almost flat (100-150 m)."
+ },
+ {
+  "id": "atm-gtfs",
+  "name": "ATM timetables in GTFS (metro, tram, bus)",
+  "provider": "AMAT for the Comune di Milano, from ATM service data",
+  "category": "transit",
+  "docs": "https://dati.comune.milano.it/dataset/ds929-orari-del-trasporto-pubblico-locale-nel-comune-di-milano-in-formato-gtfs",
+  "endpoint": "https://dati.comune.milano.it/gtfs.zip",
+  "dataType": "GTFS static zip with shapes",
+  "coverage": "ATM network in the Comune di Milano and nearby towns",
+  "auth": "None",
+  "pricing": "Free",
+  "rateLimit": "None published",
+  "updateFrequency": "Weekly to monthly",
+  "observedLatency": null,
+  "license": "CC BY 4.0 (Comune di Milano open data portal)",
+  "class": "scheduled",
+  "status": "baked",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200, 27 MB zip (feed dated 2026-12-01) with shapes.txt; metro, tram and bus lines drawn by the bake"
+  },
+  "limitations": "Schedules only: ATM publishes no open GTFS-realtime vehicle positions. The atm-metro and atm-trams feeds place vehicles from this timetable."
+ }
+]

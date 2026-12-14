@@ -1,0 +1,6 @@
+{
+  "osm": "https://download.geofabrik.de/europe/italy/nord-ovest/nord-ovest-latest.osm.pbf",
+  "gtfs": [
+    "https://dati.comune.milano.it/gtfs.zip"
+  ]
+}
