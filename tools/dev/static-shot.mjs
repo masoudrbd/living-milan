@@ -12,6 +12,7 @@ await p.waitForFunction(() => window.lb?.e?.city?.meta && window.lb.e.city.frame
 await p.waitForFunction(() => !document.querySelector('.boot'), null, { timeout: 150000 }).catch(() => errs.push('boot stuck'));
 await p.waitForTimeout(12000);
 const st = await p.evaluate(() => ({ tiles: window.lb?.e?.city?.stats?.(), status: document.querySelector('.status')?.textContent }));
+if (process.env.HIDE_UI) { await p.addStyleTag({ content: 'body *:not(canvas){visibility:hidden!important} canvas{visibility:visible!important}' }); await p.evaluate(() => { let e = document.querySelector('canvas'); while (e) { e.style.visibility = 'visible'; e = e.parentElement; } }); await p.waitForTimeout(800); }
 await p.screenshot({ path: out, timeout: 240000 });
 console.log(JSON.stringify({ st, errs: errs.slice(0, 15), bad: [...new Set(bad)].slice(0, 25) }, null, 1));
 await b.close();
