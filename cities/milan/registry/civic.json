@@ -209,5 +209,75 @@
    "result": "Calendar only as HTML; no feed or API"
   },
   "limitations": "Not scraped."
+ },
+ {
+  "id": "strikes",
+  "name": "Transport strikes (scioperi) relevant to Milan",
+  "provider": "Ministero delle Infrastrutture e dei Trasporti (Osservatorio sui conflitti sindacali)",
+  "category": "civic",
+  "docs": "https://scioperi.mit.gov.it/mit2/public/scioperi/rss",
+  "endpoint": "https://scioperi.mit.gov.it/mit2/public/scioperi/rss (+ notes column from the public list https://scioperi.mit.gov.it/mit2/public/scioperi)",
+  "dataType": "RSS 2.0 (45 upcoming strikes) and the same calendar as an HTML table with a Note column",
+  "coverage": "Italian transport strikes: national, regional and local; filtered to national, Lombardy and Milan province",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; polled every 30 min",
+  "updateFrequency": "daily (updated to the day)",
+  "observedLatency": null,
+  "license": "CC BY 4.0 (MIT open data catalogue, dataset \"Scioperi dei trasporti\"; mit.gov.it legal notes: CC BY 3.0 unless stated)",
+  "class": "scheduled",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "RSS HTTP 200, 45 strikes; list HTTP 200, 45 rows, 3 with notes. 9 relevant to Milan within 45 days (Italo 16 Dec, RFI 10 Jan, ENAV/Techno Sky/Linate 15 Jan, multi-sector rail 19-20 Jan). No CSV/JSON export on the calendar site; the MIT open-data CSV (CC BY 4.0) last changed 2022-03-04 and dati.mit.gov.it answered 503."
+  },
+  "limitations": "Transport strikes only: the MIT calendar does not list school, health or other general strikes. Announced strikes can be revoked or reduced and the feed does not say so. Guaranteed bands: the record's own when given, otherwise ATM (Carta della Mobilità 2026: start of service to 08:45, 15:00-18:00) or Trenord (06-09 and 18-21 weekdays/Saturdays, 07-10 and 18-21 Sundays/holidays); not shown for Italo-only strikes. Relevance filtering reads the staff and notes text, so an unusual wording can be misjudged.",
+  "adapter": "cities/milan/adapters/civic/strikes.ts"
+ },
+ {
+  "id": "cgsse-strikes",
+  "name": "Commissione di Garanzia Sciopero strike calendar",
+  "provider": "Commissione di Garanzia dell'attuazione della legge sullo sciopero nei servizi pubblici essenziali",
+  "category": "civic",
+  "docs": "https://cgsse.it/calendario-scioperi",
+  "endpoint": "https://cgsse.it/rss.xml",
+  "dataType": "HTML search (all sectors); RSS of back-office union adhesion/revocation records",
+  "coverage": "All essential public services in Italy",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "continuous",
+  "observedLatency": null,
+  "license": "not stated",
+  "class": "scheduled",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Calendar is an HTML search with no export; /rss.xml lists internal \"Sindacato N Sciopero N\" adhesion and revocation records without dates, sector or place of the strike; www.cgsse.it has a certificate for cgsse.it only"
+  },
+  "limitations": "No usable machine-readable calendar published. Would add general, school and health strikes."
+ },
+ {
+  "id": "comune-atm-trenord-strikes",
+  "name": "Comune di Milano, ATM and Trenord strike notices",
+  "provider": "Comune di Milano / ATM / Trenord",
+  "category": "civic",
+  "docs": "https://www.comune.milano.it/home/scioperi-e-assemblee",
+  "endpoint": null,
+  "dataType": "HTML / app notices",
+  "coverage": "Milan",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "per strike",
+  "observedLatency": null,
+  "license": "n/a",
+  "class": "near-real-time",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Comune page answered 403 to automated requests; ATM and Trenord publish strike notices as web pages and app messages, no documented feed or open dataset found"
+  },
+  "limitations": "Not scraped. ATM and Trenord pages were used only to confirm the published guaranteed bands."
  }
 ]

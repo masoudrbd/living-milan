@@ -125,7 +125,9 @@
       ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
       " (ODbL) via Overpass, read with ",
       ["opening_hours.js", "https://github.com/opening-hours/opening_hours.js"],
-      "."
+      ". Strikes: ",
+      ["Ministero delle Infrastrutture e dei Trasporti", "https://scioperi.mit.gov.it/mit2/public/scioperi"],
+      " strike calendar (CC BY 4.0)."
     ],
     "standing": "An independent experiment. Not affiliated with or endorsed by ATM, the Comune di Milano or any data provider. Not for navigation, safety or travel decisions.",
     "bikeshare": "BikeMi",

@@ -1,8 +1,8 @@
 # Data sources
 
-Generated 2026-12-14 21:37 UTC by `npm run registry` from the registry files. Do not edit by hand; edit the registry.
+Generated 2026-12-14 21:53 UTC by `npm run registry` from the registry files. Do not edit by hand; edit the registry.
 
-**54 sources investigated.** 29 integrated with no credentials, 4 integrated but waiting for a key, 4 baked into the city, 0 verified but not integrated, 3 restricted by terms or access, 9 unavailable, 5 rejected.
+**57 sources investigated.** 30 integrated with no credentials, 4 integrated but waiting for a key, 4 baked into the city, 0 verified but not integrated, 3 restricted by terms or access, 11 unavailable, 5 rejected.
 
 Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulated*. "Age" is how old the newest observation was when we last heard from the source. Full fields (endpoints, limits, licenses, caveats) are in the registry files and in the app under data sources.
 
@@ -15,7 +15,7 @@ Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulat
 | AIS Stream | AIS position and static messages over websocket | AISSTREAM_API_KEY (free at aisstream.io) |
 | AISHub data exchange | Latest vessel positions JSON | AISHUB_USERNAME (run and share an AIS receiver) |
 
-## Integrated (29)
+## Integrated (30)
 
 | Source | Provider | Class | State | Age | Response | License | Known limitations |
 |---|---|---|---|---|---|---|---|
@@ -24,6 +24,7 @@ Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulat
 | [Sensor.Community volunteer air sensors](https://github.com/opendata-stuttgart/meta/wiki/APIs) | Sensor.Community | live | – | – | 0.5-1 s | Open Database License (ODbL) | Low-cost sensors, uncalibrated; humidity inflates PM readings. |
 | [Live aircraft positions (adsb.fi, fallback adsb.lol)](https://github.com/adsbfi/opendata) | adsb.fi / adsb.lol | live | – | – | ~0.2 s HTTP, position a… | adsb.fi: personal, non-commercial use, must cite and link a… | PIA, LADD, military, government, police, medical and unowned rotorcraft are withheld. Private aircraft carry a salted id and no registratio… |
 | [Italian public holidays (+ Sant'Ambrogio)](https://date.nager.at/Api) | Nager.Date | scheduled | – | – | – | MIT (Nager.Date) | 7 December (Milan's patron saint) is added in code; it is a local, not national, holiday. |
+| [Transport strikes (scioperi) relevant to Milan](https://scioperi.mit.gov.it/mit2/public/scioperi/rss) | Ministero delle Infrastrutture e dei Tr… | scheduled | – | – | – | CC BY 4.0 (MIT open data catalogue, dataset "Scioperi dei t… | Transport strikes only: the MIT calendar does not list school, health or other general strikes. Announced strikes can be revoked or reduced… |
 | [Earthquakes](https://earthquake.usgs.gov/fdsnws/event/1/) | USGS | live | – | – | 0.29 s | US Government work, public domain | Small events can appear hours later, after review. |
 | [Weekly street markets and farmers' markets](https://dati.comune.milano.it/dataset/ds291-economia-mercati-settimanali-scoperti) | Comune di Milano | scheduled | – | – | – | CC BY 4.0 (Comune di Milano) | Scheduled from the register: holiday cancellations or temporary moves are not published. |
 | [Public EV charging sites](https://dati.comune.milano.it/dataset/ds540_colonnine-di-ricarica) | Comune di Milano / AMAT | static | – | – | – | CC BY 4.0 (Comune di Milano) | Locations, operators and point counts only; live availability is not published openly. |
@@ -66,11 +67,13 @@ Classes: *live*, *near-real-time*, *scheduled*, *historical*, *static*, *simulat
 | [Bird e-scooters (GBFS)](https://mds.bird.co/gbfs/v2/public/milan/gbfs.json) | Bird | not tested | Free-floating vehicles; licence terms not accepted here. |
 | [RFI ViaggiaTreno train running information](http://www.viaggiatreno.it/) | RFI / Trenitalia | 2026-12-14: Empty reply from server (curl 52) to a departures request for Milano Centrale | Undocumented and without terms; would also need train positions inferred from station passages. |
 
-## Unavailable (9)
+## Unavailable (11)
 
 | Source | Provider | Tested | Why |
 |---|---|---|---|
+| [Commissione di Garanzia Sciopero strike calendar](https://cgsse.it/calendario-scioperi) | Commissione di Garanzia dell'attuazione… | 2026-12-14: Calendar is an HTML search with no export; /rss.xml lists internal "Sindacato N Sciopero N" adhesion and revocation r… | No usable machine-readable calendar published. Would add general, school and health strikes. |
 | [Comune di Milano real-time datasets (traffic, parking, lighting, events)](https://dati.comune.milano.it/) | Comune di Milano | 2026-12-14: CKAN API HTTP 200; no real-time dataset: "tempo reale" 0 results, "semafori" 0; parking (ds342), car-sharing areas, E… | Static registers could be baked as overlays instead. |
+| [Comune di Milano, ATM and Trenord strike notices](https://www.comune.milano.it/home/scioperi-e-assemblee) | Comune di Milano / ATM / Trenord | 2026-12-14: Comune page answered 403 to automated requests; ATM and Trenord publish strike notices as web pages and app messages,… | Not scraped. ATM and Trenord pages were used only to confirm the published guaranteed bands. |
 | [Teatro alla Scala programme](https://www.teatroallascala.org/) | Teatro alla Scala | 2026-12-14: Calendar only as HTML; no feed or API | Not scraped. |
 | [YesMilano / Comune event listings](https://www.yesmilano.it/) | Comune di Milano | 2026-12-14: RSS endpoints return 403; no documented API | Not scraped. |
 | [ATM real-time vehicle positions (GTFS-realtime)](https://mobilitydatabase.org/) | ATM | 2026-12-14: No GTFS-realtime feed for ATM or Milan in the Mobility Database catalogue (feeds_v2.csv) or on dati.comune.milano.it … | If ATM or AMAT publishes one, it needs no code: add it to city.json "transit". |
