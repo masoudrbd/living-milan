@@ -1,0 +1,45 @@
+# Watchdog for the preview publish (every 6 hours, and on demand). Checks the live preview files over HTTPS against the bundle,
+# the last real "publish static" run, and whether the bundle is newer than the last success. If something is wrong it
+# dispatches "publish static" in PREVIEW mode only (never production), at most PUBLISH_MAX_ATTEMPTS (repository variable,
+# default 3) watchdog dispatches per 24 hours, and not while a publish run is queued or running. It keeps the single issue
+# "Publish status" up to date (opened when unhealthy, closed when healthy). It never uploads anything itself.
+# GitHub's cron is best effort and may skip slots; run it by hand from the Actions tab if needed.
+name: publish watchdog
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+  issues: write
+concurrency:
+  group: publish-watchdog
+  cancel-in-progress: false
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH_MAX_ATTEMPTS: ${{ vars.PUBLISH_MAX_ATTEMPTS || '3' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the bundle
+        timeout-minutes: 10
+        run: bash tools/publish/get-bundle.sh
+      - name: Check and, if needed, re-dispatch (preview only)
+        id: w
+        timeout-minutes: 15
+        run: bash tools/publish/watchdog.sh
+      - name: Summary and status issue
+        if: always()
+        run: |
+          if [ -f watchdog-body.md ]; then
+            { echo "## publish watchdog"; echo; cat watchdog-body.md; } >> "$GITHUB_STEP_SUMMARY"
+            bash tools/publish/report.sh "${{ steps.w.outputs.state || 'failed' }}" watchdog-body.md
+          else
+            echo "## publish watchdog: the check itself failed" >> "$GITHUB_STEP_SUMMARY"
+            echo "The watchdog could not run (see the log); the files were not checked." > /tmp/w.md
+            bash tools/publish/report.sh failed /tmp/w.md
+          fi

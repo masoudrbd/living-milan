@@ -1,21 +1,26 @@
 # Publish Living Milan's static copy to masoudbanafsheh.com over SFTP, the way maritime-monitor publishes its viewer.
-# MANUAL ONLY (workflow_dispatch). Needs repository secrets SFTP_HOST, SFTP_PORT, SFTP_USER, SFTP_PASS
-# (optional: none else). The files come from a prebuilt bundle attached to the release "site-bundle"
-# (living-milan-upload.tgz: the static app, the preview pages and the production pages), so the job does not rebuild or rebake.
+# MANUAL (workflow_dispatch) or started by the watchdog (publish-watchdog.yml, preview only). Needs repository secrets
+# SFTP_HOST, SFTP_PORT, SFTP_USER, SFTP_PASS. The files come from the prebuilt bundle attached to the release "site-bundle"
+# (living-milan-upload.tgz: the static app, the preview pages and the production pages); the job does not rebuild or rebake.
 #
 #   mode=preview      app -> wp-content/living-milan/ and pages -> wp-content/preview-living-milan/ (this account's SFTP root is /public/wp-content)
-#   mode=production   first downloads the 7 live files it will replace (kept as a workflow artifact for 90 days),
-#                     then uploads the 20 production files into /public. Needs confirm=PUBLISH.
-# dry_run (default true) connects and lists what would be uploaded, and uploads nothing.
-# Nothing here ever deletes a remote file, and nothing touches .htaccess, WordPress or any other file in /public.
+#   mode=production   downloads the 7 live files it will replace (kept as an artifact for 90 days), then uploads the 20 files of
+#                     production-files.txt into /public. MANUAL ONLY and needs confirm=PUBLISH. The current SFTP account cannot reach /public,
+#                     so the job stops with an error until it runs with an account rooted at the web root.
+#   mode=probe        lists the SFTP root, uploads nothing
+# dry_run (default true) connects and lists, uploads nothing. Nothing here ever deletes a remote file.
+# Robustness: every network step is retried with backoff; lftp mirrors resume (--continue) and fall back to curl;
+# an HTTPS check of the result fails the run if a file is missing, short or wrongly encoded; a job summary is written, and
+# one issue "Publish status" is opened on failure and closed when healthy. Runs never overlap (concurrency group).
 name: publish static
+run-name: "publish static (${{ inputs.mode }}${{ inputs.dry_run && ', dry run' || '' }}${{ inputs.reason && format(', {0}', inputs.reason) || '' }})"
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "preview or production"
+        description: "preview, production (needs confirm), or probe"
         type: choice
-        options: [preview, production, probe, relocate]
+        options: [preview, production, probe]
         default: preview
       dry_run:
         description: "Dry run: connect and list, upload nothing"
@@ -25,60 +30,82 @@ on:
         description: "Type PUBLISH to allow mode=production"
         type: string
         default: ""
+      transport:
+        description: "auto uses lftp and falls back to curl; curl forces the fallback"
+        type: choice
+        options: [auto, lftp, curl]
+        default: auto
+      reason:
+        description: "Free word shown in the run name (the watchdog sets: watchdog)"
+        type: string
+        default: ""
 permissions:
   contents: read
+  issues: write
 concurrency:
   group: publish-static
   cancel-in-progress: false
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       MODE: ${{ inputs.mode }}
       DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+      TRANSPORT: ${{ inputs.transport }}
       SFTP_HOST: ${{ secrets.SFTP_HOST }}
       SFTP_PORT: ${{ secrets.SFTP_PORT }}
       SFTP_USER: ${{ secrets.SFTP_USER }}
       LFTP_PASSWORD: ${{ secrets.SFTP_PASS }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v7
       - name: Check inputs and secrets
         run: |
           [ -n "$SFTP_HOST" ] && [ -n "$SFTP_USER" ] && [ -n "$LFTP_PASSWORD" ] || { echo "::error::SFTP secrets are not set"; exit 1; }
           if [ "$MODE" = production ] && [ "${{ inputs.confirm }}" != PUBLISH ]; then echo "::error::mode=production needs confirm=PUBLISH"; exit 1; fi
-      - run: sudo apt-get install -y lftp
       - name: Get the bundle
-        run: |
-          gh release download site-bundle --repo "$GITHUB_REPOSITORY" --pattern living-milan-upload.tgz
-          mkdir bundle && tar xzf living-milan-upload.tgz -C bundle
-          find bundle -type f | wc -l
+        id: bundle
+        timeout-minutes: 15
+        run: bash tools/publish/get-bundle.sh
       - name: Upload
-        run: |
-          lf() { lftp --env-password -u "$SFTP_USER" -p "${SFTP_PORT:-22}" -e "set sftp:auto-confirm yes; set net:max-retries 3; set net:timeout 60; set cmd:fail-exit yes; $1; bye" "sftp://$SFTP_HOST"; }
-          cd bundle
-          if [ "$MODE" = probe ]; then
-            lf "pwd; cls -1 /; cls -1 /public; cls -1 /public/wp-content; cls -1 /public/wp-content/public/wp-content 2>/dev/null"
-          elif [ "$MODE" = relocate ]; then
-            # one-off: the account is rooted at the web folder wp-content, so an earlier run created public/wp-content/<dir> inside it; rename (not delete) to <dir>
-            for d in living-milan preview-living-milan; do lf "mv /public/wp-content/$d /$d"; done
-          elif [ "$MODE" = preview ]; then
-            lf "mkdir -p -f /living-milan; mirror -R --only-newer --parallel=4 --verbose=1 $DRY app-living-milan /living-milan"
-            lf "mkdir -p -f /preview-living-milan; mirror -R --only-newer --verbose=1 $DRY preview-living-milan /preview-living-milan"
-          else
-            # this SFTP account is rooted at /public/wp-content, so it cannot reach the web root /public
-            lf "cls -1 /index.html" >/dev/null 2>&1 || { echo "::error::this SFTP account is not rooted at the web root (no /index.html): production needs an account rooted at /public"; exit 1; }
-            mkdir -p ../remote-backup
-            for f in index.html it/index.html fa/index.html projects/index.html it/projects/index.html fa/projects/index.html sitemap-0.xml; do
-              mkdir -p "../remote-backup/$(dirname "$f")"; lf "get /public/$f -o ../remote-backup/$f"
-            done
-            ls -R ../remote-backup | head -30
-            lf "mirror -R --parallel=2 --verbose=1 $DRY stage /public"
-          fi
+        id: upload
+        timeout-minutes: 90
+        run: bash tools/publish/publish.sh
+      - name: Verify over HTTPS
+        id: verify
+        if: ${{ !inputs.dry_run && inputs.mode != 'probe' }}
+        timeout-minutes: 15
+        run: python3 tools/publish/verify.py --mode "$MODE" --bundle bundle --sample 200 --report verify-report.md
       - name: Keep the server backups
-        if: inputs.mode == 'production'
+        if: ${{ inputs.mode == 'production' && !inputs.dry_run && always() }}
         uses: actions/upload-artifact@v4
         with:
           name: remote-backup
           path: remote-backup
+          if-no-files-found: ignore
           retention-days: 90
+      - name: Summary and status issue
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          BUNDLE_SHA: ${{ steps.bundle.outputs.bundle_sha }}
+          TRANSPORT_USED: ${{ steps.upload.outputs.transport }}
+        run: |
+          {
+            echo "## publish static: $MODE${DRY:+ (dry run)}"
+            echo
+            echo "- result: **$JOB_STATUS**"
+            echo "- steps: bundle ${{ steps.bundle.outcome }}, upload ${{ steps.upload.outcome }}, verify ${{ steps.verify.outcome }}"
+            echo "- transport: ${TRANSPORT_USED:-n/a}"
+            echo "- bundle sha256: \`${BUNDLE_SHA:-n/a}\`"
+            if [ "$MODE" = preview ]; then
+              echo "- app: https://masoudbanafsheh.com/wp-content/living-milan/"
+              echo "- preview pages: https://masoudbanafsheh.com/wp-content/preview-living-milan/projects/living-milan/"
+            fi
+            echo
+            [ -f verify-report.md ] && cat verify-report.md
+          } > /tmp/body.md
+          cat /tmp/body.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$JOB_STATUS" != success ]; then bash tools/publish/report.sh failed /tmp/body.md
+          elif [ -z "$DRY" ] && [ "$MODE" != probe ]; then bash tools/publish/report.sh healthy /tmp/body.md; fi

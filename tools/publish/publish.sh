@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Upload the unpacked bundle (./bundle) over SFTP. Env: MODE (preview|production|probe), DRY ("" or --dry-run),
+# TRANSPORT (auto|lftp|curl), SFTP_HOST, SFTP_PORT, SFTP_USER, LFTP_PASSWORD.
+# This account is rooted at /public/wp-content, so preview folders are /living-milan and /preview-living-milan.
+# Never deletes anything remote. Every network step is retried; lftp mirrors resume (--continue); curl is the fallback.
+set -euo pipefail
+. "$(dirname "$0")/lib.sh"
+MODE=${MODE:?}; DRY=${DRY:-}; TRANSPORT=${TRANSPORT:-auto}; PORT=${SFTP_PORT:-22}
+NETRC=$(mktemp); trap 'rm -f "$NETRC"' EXIT
+(umask 077; printf 'machine %s login %s password %s\n' "$SFTP_HOST" "$SFTP_USER" "$LFTP_PASSWORD" > "$NETRC")
+
+have_lftp() { command -v lftp >/dev/null 2>&1; }
+install_lftp() {
+  have_lftp && return 0
+  retry 3 sudo apt-get update -qq || true
+  retry 3 sudo apt-get install -y -qq lftp || echo "::warning::lftp could not be installed; using curl for SFTP"
+}
+if [ "$TRANSPORT" != curl ]; then install_lftp; fi
+if [ "$TRANSPORT" = curl ] || ! have_lftp; then USE=curl; else USE=lftp; fi
+echo "transport: $USE"; echo "transport=$USE" >> "${GITHUB_OUTPUT:-/dev/null}"
+
+lf() { lftp --env-password -u "$SFTP_USER" -p "$PORT" -e "set sftp:auto-confirm yes; set net:max-retries 5; set net:reconnect-interval-base 10; set net:timeout 60; set cmd:fail-exit yes; $1; bye" "sftp://$SFTP_HOST"; }
+
+# curl route: one file at a time, 6 in parallel, each retried. Overwrites (same bytes), creates folders, never deletes.
+export NETRC SFTP_HOST PORT
+up_one() { # <local file> <remote file>
+  local i=1 d=5
+  while ! curl -sS --fail -k --netrc-file "$NETRC" --ftp-create-dirs -T "$1" "sftp://$SFTP_HOST:$PORT/$2"; do
+    [ $i -ge 4 ] && { echo "::error::curl upload failed: $2"; return 1; }; sleep $d; d=$((d * 2)); i=$((i + 1))
+  done
+}
+export -f up_one
+curl_mirror() { # <local dir> <remote dir (absolute, from the SFTP root)>
+  if [ -n "$DRY" ]; then echo "dry run: would upload $(find "$1" -type f | wc -l) files to $2"; return 0; fi
+  ( cd "$1" && find . -type f | sed 's#^\./##' | tr '\n' '\0' | xargs -0 -P6 -I{} bash -c 'up_one "$1" "/'"$2"'/$1"' _ {} )
+}
+mirror_up() { # <local dir> <remote dir>
+  if [ "$USE" = lftp ]; then
+    if retry 4 lf "mkdir -p -f $2; mirror -R --continue --parallel=4 --verbose=1 $DRY $1 $2"; then return 0; fi
+    echo "::warning::lftp mirror failed; trying curl for $2"
+  fi
+  curl_mirror "$1" "${2#/}"
+}
+get_one() { # <remote file> <local file>
+  mkdir -p "$(dirname "$2")"
+  if [ "$USE" = lftp ]; then retry 3 lf "get $1 -o $2"; else retry 3 curl -sS --fail -k --netrc-file "$NETRC" -o "$2" "sftp://$SFTP_HOST:$PORT/$1"; fi
+}
+
+cd bundle
+case "$MODE" in
+  probe)
+    [ "$USE" = lftp ] && retry 3 lf "pwd; cls -1 /" || echo "probe needs lftp" ;;
+  preview)
+    mirror_up app-living-milan /living-milan
+    mirror_up preview-living-milan /preview-living-milan ;;
+  production)
+    # this account is rooted at /public/wp-content, so it cannot reach the web root /public: refuse unless /index.html exists at its root
+    if [ "$USE" = lftp ]; then retry 3 lf "cls -1 /index.html" >/dev/null 2>&1 || { echo "::error::this SFTP account is not rooted at the web root (no /index.html): production needs an account rooted at /public"; exit 1; }; fi
+    mkdir -p ../remote-backup
+    for f in index.html it/index.html fa/index.html projects/index.html it/projects/index.html fa/projects/index.html sitemap-0.xml; do get_one "/$f" "../remote-backup/$f"; done
+    find ../remote-backup -type f | sort
+    mirror_up stage / ;;
+  *) echo "unknown mode $MODE" >&2; exit 2 ;;
+esac
+echo "upload finished"
