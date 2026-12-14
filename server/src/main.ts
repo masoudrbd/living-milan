@@ -276,9 +276,12 @@ function allowedImage(url: string) {
   return imgSet.has(url) || imgPrefix.some((p) => url.startsWith(p) && !url.includes('..'));
 }
 
+const CORS = (process.env.CORS_ORIGINS ?? '').split(',').map((x) => x.trim().replace(/\/+$/, '')).filter(Boolean);
 const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, requestTimeout: 20000, maxHeaderSize: 16384 }, (req, res) => {
   tally.req++; let u: URL; try { u = new URL(req.url ?? '/', 'http://x'); } catch { res.writeHead(400).end(); return; }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+  // a static copy of the client on another site (see docs/STATIC.md) may read the API: CORS_ORIGINS=https://example.com,https://www.example.com
+  if (CORS.length && u.pathname.startsWith('/api/')) { const o = req.headers.origin; if (o && CORS.includes(o)) { res.setHeader('access-control-allow-origin', o); res.setHeader('vary', 'origin'); } }
   const fail = (e: unknown) => { if (e instanceof Busy) return res.headersSent ? void res.destroy() : tooMany(res, 5); tally.err++; console.error(u.pathname, e); if (!res.headersSent) send(req, res, { error: 'internal' }, 500); else res.destroy(); };
   if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail); else try { file(req, res, u); } catch (e) { fail(e); }
 });

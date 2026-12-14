@@ -1,0 +1,37 @@
+# Living Milan static copy: serve the pre-gzipped city tiles (*.gz) with the right headers.
+Options -Indexes
+DirectoryIndex index.html
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME}.gz -f
+  RewriteRule ^(.+)$ $1.gz [L]
+</IfModule>
+<IfModule mod_mime.c>
+  RemoveEncoding .gz
+  RemoveType .gz
+</IfModule>
+<FilesMatch "\.gz$">
+  ForceType application/octet-stream
+  <IfModule mod_headers.c>
+    Header set Content-Encoding gzip
+    Header append Vary Accept-Encoding
+  </IfModule>
+</FilesMatch>
+<FilesMatch "\.json\.gz$">
+  ForceType application/json
+</FilesMatch>
+<IfModule mod_setenvif.c>
+  SetEnvIfNoCase Request_URI "\.gz$" no-gzip dont-vary
+</IfModule>
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|meta\.json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType application/octet-stream "access plus 7 days"
+  ExpiresByType application/javascript "access plus 30 days"
+  ExpiresByType text/css "access plus 30 days"
+</IfModule>

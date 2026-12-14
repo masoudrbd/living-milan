@@ -1,0 +1,74 @@
+# Publish the static copy of Living Milan (the 3D city, without live feeds) to masoudbanafsheh.com over SFTP,
+# the same way maritime-monitor publishes its viewer. MANUAL ONLY: it runs when started from the Actions tab,
+# and it does nothing until these repository secrets exist (Settings > Secrets and variables > Actions):
+#   SFTP_HOST, SFTP_PORT (22), SFTP_USER, SFTP_PASS, and optionally SFTP_REMOTE_DIR (default /public/wp-content/living-milan)
+# It takes the city packed by the latest successful "bake milan" run, builds the client with relative paths
+# (docs/STATIC.md), and uploads new and changed files only. It never deletes anything on the server.
+name: publish static copy
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Connect and list what would be uploaded, upload nothing"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publish-static
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CITY: milan
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      PUBLIC_DIR_URL: https://masoudbanafsheh.com/wp-content/living-milan
+    steps:
+      - name: Check secrets
+        id: gate
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+        run: |
+          if [ -z "$SFTP_HOST" ]; then echo "::notice::SFTP secrets are not set; nothing to do."; echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v7
+        if: steps.gate.outputs.go == '1'
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.go == '1'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.gate.outputs.go == '1'
+        run: npm ci && sudo apt-get install -y lftp
+      - name: Latest baked city
+        if: steps.gate.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow bake-milan.yml --status success -L 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$id" ] || { echo "::error::no successful bake run to publish"; exit 1; }
+          gh run download "$id" -n living-milan-city -D baked
+          sh tools/get-city.sh baked/release/*.tar
+      - name: Build the static copy
+        if: steps.gate.outputs.go == '1'
+        run: |
+          BASE=./ npm run build
+          cp -r web/public/city dist/city
+          cp deploy/static.htaccess dist/.htaccess
+          sed -i "s#%PUBLIC_URL%#$PUBLIC_DIR_URL#g; 0,/<meta charset=\"utf-8\">/s##<meta charset=\"utf-8\">\n<meta name=\"live-api\" content=\"off\">#" dist/index.html
+          grep -q 'name="live-api"' dist/index.html
+      - name: Upload (new and changed files only, no deletes)
+        if: steps.gate.outputs.go == '1'
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USER: ${{ secrets.SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.SFTP_PASS }}
+          SFTP_REMOTE_DIR: ${{ secrets.SFTP_REMOTE_DIR }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          dir="${SFTP_REMOTE_DIR:-/public/wp-content/living-milan}"
+          case "$dir" in /public/wp-content/*) ;; *) echo "::error::refusing to upload outside /public/wp-content"; exit 1 ;; esac
+          lftp --env-password -u "$SFTP_USER" -p "${SFTP_PORT:-22}" -e "set sftp:auto-confirm yes; mkdir -p -f $dir; mirror -R --only-newer --parallel=4 --verbose=1 $DRY dist $dir; bye" "sftp://$SFTP_HOST"

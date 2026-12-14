@@ -1,4 +1,5 @@
 import type { CityEvent, Delta, Entity, EnvReading, Observation, SourceHealth } from '../../../shared/model.ts';
+import { api, LIVE } from '../paths.ts';
 
 type Fn = () => void;
 /** Client mirror of the server's state, kept in step over Server-Sent Events. */
@@ -9,7 +10,8 @@ export class Live {
   now() { return Date.now() + this.skew; }
   get<T = any>(k: string): T | undefined { return this.env.get(k)?.value as T; }
   start() {
-    this.es?.close(); const es = (this.es = new EventSource('/api/stream')); this.lastMsg = Date.now();
+    if (!LIVE) return; // a static copy: no live server to follow
+    this.es?.close(); const es = (this.es = new EventSource(api('/api/stream'))); this.lastMsg = Date.now();
     es.addEventListener('s', (m) => { this.wait = 1000; this.snapshot(JSON.parse((m as MessageEvent).data)); this.state(true); });
     es.addEventListener('d', (m) => { this.lastMsg = Date.now(); this.delta(JSON.parse((m as MessageEvent).data), false); });
     es.addEventListener('t', (m) => { this.lastMsg = Date.now(); this.clock(+(m as MessageEvent).data); });

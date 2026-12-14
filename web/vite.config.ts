@@ -45,6 +45,8 @@ const city: Plugin = {
 
 export default defineConfig({
   root,
+  // BASE=./ builds a copy that runs from any folder (see docs/STATIC.md)
+  base: process.env.BASE ?? '/',
   publicDir: join(root, 'static'),
   build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
   server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },
