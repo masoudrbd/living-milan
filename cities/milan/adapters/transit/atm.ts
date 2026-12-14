@@ -3,13 +3,21 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { atmNet, place, stopName, ATM_GTFS, ATM_URL, METRO_COLOR, METRO_NAME, TRAM_COLOR, type AtmNet } from './_atm.ts';
 
 /**
- * Milan's metro and trams where ATM's published timetable puts them. ATM has no public real-time vehicle feed, so
- * these are scheduled positions, not observed ones: a train held in a tunnel or a tram stuck in traffic is not seen.
- * Each mode reads the same daily GTFS from the Comune di Milano's open data portal.
+ * Milan's metro, trams and buses where ATM's published timetable puts them. ATM has no public real-time vehicle feed, so
+ * these are scheduled positions, not observed ones: a train held in a tunnel or a bus stuck in traffic is not seen.
+ * Every mode reads the same daily GTFS from the Comune di Milano's open data portal.
  */
-/** trams (0) and metro (1): one timetable, built once a day, shared by the three feeds */
-const MODES = [0, 1];
+/** trams (0), metro (1) and buses (3): one timetable, built once a day, shared by the four feeds */
+const MODES = [0, 1, 3];
+export const BUS_COLOR = '#E0A526';
 const zip = (ctx: AdapterContext) => () => ctx.buffer(ATM_GTFS, { timeoutMs: 120e3, maxBytes: 80e6 });
+
+/** What a vehicle of a route type is called, drawn as and keyed by (the bake keys rail by route_id, buses by short name). */
+export function describe(type: number, routeId: string, short: string, color?: string) {
+  if (type === 1) return { kind: 'subway' as const, label: METRO_NAME[routeId] ?? 'M' + short, route: routeId, color: METRO_COLOR[routeId] ?? color };
+  if (type === 0) return { kind: 'lightrail' as const, label: `Tram ${short}`, route: routeId, color: color ?? TRAM_COLOR };
+  return { kind: 'bus' as const, label: `Bus ${short}`, route: short, color: color ?? BUS_COLOR };
+}
 
 function vehicles(net: AtmNet, type: number, source: string, now: number): Entity[] {
   const out: Entity[] = [], seen = new Set<string>();
@@ -18,40 +26,32 @@ function vehicles(net: AtmNet, type: number, source: string, now: number): Entit
     const p = place(net, trip, now); if (!p || !inBounds(p.lat, p.lon, 0.02)) continue;
     // the GTFS can list one run under two overlapping service ids: draw it once
     const key = `${trip.route}:${p.lat.toFixed(5)},${p.lon.toFixed(5)}:${Math.round(p.heading ?? 0)}`; if (seen.has(key)) continue; seen.add(key);
-    const metro = r.type === 1, short = r.short || trip.route;
+    const d = describe(r.type, trip.route, r.short || trip.route, r.color);
     out.push({
-      id: `${source}:${trip.id}:${trip.day}`, kind: metro ? 'subway' : 'lightrail', source, basis: 'scheduled',
-      label: metro ? (METRO_NAME[trip.route] ?? 'M' + short) : `Tram ${short}`,
+      id: `${source}:${trip.id}:${trip.day}`, kind: d.kind, source, basis: 'scheduled', label: d.label,
       lat: p.lat, lon: p.lon, heading: p.heading, speed: p.speed, t: now, expires: now + 90e3,
       props: {
-        route: trip.route, routeName: metro ? METRO_NAME[trip.route] : `Tram ${short}`, color: metro ? METRO_COLOR[trip.route] ?? r.color : r.color ?? TRAM_COLOR,
-        to: trip.head ? stopName(trip.head) : undefined, dir: trip.dir === '' ? undefined : +trip.dir, status: p.status,
+        route: d.route, routeName: d.label, color: d.color, to: trip.head ? stopName(trip.head) : undefined, dir: trip.dir === '' ? undefined : +trip.dir, status: p.status,
         stop: stopName((p.stop ?? p.next).name), agency: 'ATM', note: 'Position from the timetable, not a live report', url: ATM_URL,
       },
     });
   }
   return out;
 }
+const mode = (id: string, type: number) => defineAdapter({
+  id,
+  intervalMs: 15e3,
+  staleAfterMs: 15 * 60e3,
+  async poll(ctx) {
+    const net = await atmNet(zip(ctx), MODES, ctx.log);
+    ctx.setEntities(vehicles(net, type, id, Date.now()));
+  },
+});
 
 export default defineAdapter([
-  {
-    id: 'atm-metro',
-    intervalMs: 15e3,
-    staleAfterMs: 15 * 60e3,
-    async poll(ctx) {
-      const net = await atmNet(zip(ctx), MODES, ctx.log);
-      ctx.setEntities(vehicles(net, 1, 'atm-metro', Date.now()));
-    },
-  },
-  {
-    id: 'atm-trams',
-    intervalMs: 15e3,
-    staleAfterMs: 15 * 60e3,
-    async poll(ctx) {
-      const net = await atmNet(zip(ctx), MODES, ctx.log);
-      ctx.setEntities(vehicles(net, 0, 'atm-trams', Date.now()));
-    },
-  },
+  mode('atm-metro', 1),
+  mode('atm-trams', 0),
+  mode('atm-buses', 3),
   {
     id: 'atm-stations',
     intervalMs: 6 * 3600e3,

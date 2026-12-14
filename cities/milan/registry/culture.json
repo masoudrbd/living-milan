@@ -1,0 +1,51 @@
+[
+ {
+  "id": "venues-milan",
+  "name": "San Siro stadium",
+  "provider": "Living Milan",
+  "category": "venues",
+  "docs": "https://www.sansiro.it/",
+  "endpoint": null,
+  "dataType": "fixed point",
+  "coverage": "San Siro",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "static",
+  "observedLatency": null,
+  "license": "n/a (coordinates from OSM, ODbL)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Always present (1 venue)"
+  },
+  "limitations": "Gives match events a place.",
+  "adapter": "cities/milan/adapters/culture/football.ts"
+ },
+ {
+  "id": "football-data",
+  "name": "Inter and AC Milan home matches",
+  "provider": "football-data.org",
+  "category": "sports",
+  "docs": "https://docs.football-data.org/general/v4/index.html",
+  "endpoint": "https://api.football-data.org/v4/teams/{108|98}/matches",
+  "dataType": "JSON",
+  "coverage": "San Siro home fixtures, live score while playing",
+  "auth": "free key (X-Auth-Token)",
+  "pricing": "free tier (personal use)",
+  "rateLimit": "10 requests/minute on the free tier",
+  "updateFrequency": "minutes (scores delayed on the free tier)",
+  "observedLatency": null,
+  "license": "football-data.org terms (free tier, attribution)",
+  "class": "scheduled",
+  "status": "needs-key",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Not live-tested: needs FOOTBALL_DATA_API_KEY (free, by email at football-data.org/client/register); adapter is dormant without it"
+  },
+  "limitations": "Free tier scores are delayed; home matches only.",
+  "adapter": "cities/milan/adapters/culture/football.ts",
+  "activation": "Register at https://www.football-data.org/client/register and set FOOTBALL_DATA_API_KEY in .env"
+ }
+]

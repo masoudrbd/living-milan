@@ -68,5 +68,146 @@
    "result": "CKAN API HTTP 200; no real-time dataset: \"tempo reale\" 0 results, \"semafori\" 0; parking (ds342), car-sharing areas, EV chargers (ds540), BikeMi stations and LED transition are static registers; events only per-edition lists"
   },
   "limitations": "Static registers could be baked as overlays instead."
+ },
+ {
+  "id": "markets",
+  "name": "Weekly street markets and farmers' markets",
+  "provider": "Comune di Milano",
+  "category": "events",
+  "docs": "https://dati.comune.milano.it/dataset/ds291-economia-mercati-settimanali-scoperti",
+  "endpoint": "https://dati.comune.milano.it/dataset/f758d24c-8805-40b0-9a72-a8aac06d1e98/resource/b6c162cb-6e26-4e1c-bba0-3f1f595a19dc/download/ds291_mercati_settimanali_scoperti.geojson (+ ds2629 mercati_agricoli.geojson)",
+  "dataType": "GeoJSON registers (weekdays and hours)",
+  "coverage": "Milan, 84 street markets + 9 farmers' markets",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "registers refreshed daily; events rebuilt hourly",
+  "observedLatency": null,
+  "license": "CC BY 4.0 (Comune di Milano)",
+  "class": "scheduled",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200: 84 market areas, 9 farmers' markets; probe Monday night: 14 events for today/tomorrow"
+  },
+  "limitations": "Scheduled from the register: holiday cancellations or temporary moves are not published.",
+  "adapter": "cities/milan/adapters/civic/markets.ts"
+ },
+ {
+  "id": "holidays",
+  "name": "Italian public holidays (+ Sant'Ambrogio)",
+  "provider": "Nager.Date",
+  "category": "calendar",
+  "docs": "https://date.nager.at/Api",
+  "endpoint": "https://date.nager.at/api/v3/PublicHolidays/{year}/IT",
+  "dataType": "JSON",
+  "coverage": "Italy",
+  "auth": "none",
+  "pricing": "free (open source, MIT)",
+  "rateLimit": "not published; polled every 6 h",
+  "updateFrequency": "yearly",
+  "observedLatency": null,
+  "license": "MIT (Nager.Date)",
+  "class": "scheduled",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200: Christmas and St Stephen's Day within 14 days; env holiday set"
+  },
+  "limitations": "7 December (Milan's patron saint) is added in code; it is a local, not national, holiday.",
+  "adapter": "cities/milan/adapters/civic/holidays.ts"
+ },
+ {
+  "id": "ev-chargers",
+  "name": "Public EV charging sites",
+  "provider": "Comune di Milano / AMAT",
+  "category": "mobility",
+  "docs": "https://dati.comune.milano.it/dataset/ds540_colonnine-di-ricarica",
+  "endpoint": "https://dati.comune.milano.it/dataset/0c7a321d-6055-4eed-bfb0-9bd2a8dabf88/resource/34ec2509-ee4e-491a-a1e4-839c1b68402f/download/ricarica_colonnine.geojson",
+  "dataType": "GeoJSON register",
+  "coverage": "Milan",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "irregular; polled daily",
+  "observedLatency": null,
+  "license": "CC BY 4.0 (Comune di Milano)",
+  "class": "static",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200: 483 sites"
+  },
+  "limitations": "Locations, operators and point counts only; live availability is not published openly.",
+  "adapter": "cities/milan/adapters/roads/ev.ts"
+ },
+ {
+  "id": "pharmacies-on-duty",
+  "name": "Pharmacies on duty (farmacie di turno)",
+  "provider": "Federfarma Lombardia (E015)",
+  "category": "health",
+  "docs": "https://www.federfarmalombardia.it/servizi/api-federfarmalombardia-intro/",
+  "endpoint": null,
+  "dataType": "REST API",
+  "coverage": "Lombardy",
+  "auth": "credentials by contract",
+  "pricing": "paid: EUR 50/month + VAT for private parties (free only for members and authorised public bodies)",
+  "rateLimit": "20,000 calls/month",
+  "updateFrequency": "daily",
+  "observedLatency": null,
+  "license": "contract",
+  "class": "scheduled",
+  "status": "rejected",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "The only published source for duty rosters is a private, paid API"
+  },
+  "limitations": "Not used. The open-now places feed marks pharmacies open or closed from their OSM hours, which does not include night duty rotas."
+ },
+ {
+  "id": "yesmilano-events",
+  "name": "YesMilano / Comune event listings",
+  "provider": "Comune di Milano",
+  "category": "events",
+  "docs": "https://www.yesmilano.it/",
+  "endpoint": null,
+  "dataType": "HTML/RSS",
+  "coverage": "Milan",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "n/a",
+  "observedLatency": null,
+  "license": "n/a",
+  "class": "scheduled",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "RSS endpoints return 403; no documented API"
+  },
+  "limitations": "Not scraped."
+ },
+ {
+  "id": "la-scala",
+  "name": "Teatro alla Scala programme",
+  "provider": "Teatro alla Scala",
+  "category": "events",
+  "docs": "https://www.teatroallascala.org/",
+  "endpoint": null,
+  "dataType": "HTML",
+  "coverage": "La Scala",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "n/a",
+  "updateFrequency": "n/a",
+  "observedLatency": null,
+  "license": "n/a",
+  "class": "scheduled",
+  "status": "unavailable",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "Calendar only as HTML; no feed or API"
+  },
+  "limitations": "Not scraped."
  }
 ]
