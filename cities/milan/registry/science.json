@@ -1,0 +1,26 @@
+[
+ {
+  "id": "ingv-earthquakes",
+  "name": "INGV earthquakes near Milan",
+  "provider": "INGV (Istituto Nazionale di Geofisica e Vulcanologia)",
+  "category": "science",
+  "docs": "https://webservices.ingv.it/",
+  "endpoint": "https://webservices.ingv.it/fdsnws/event/1/query",
+  "dataType": "FDSN event (text)",
+  "coverage": "300 km around Milan, magnitude 2+, last 7 days",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "not published; polled every 10 min",
+  "updateFrequency": "minutes after a quake",
+  "observedLatency": null,
+  "license": "CC BY 4.0 (INGV)",
+  "class": "near-real-time",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "HTTP 200: 8 events in the last 7 days (nearest ~87 km, Emilia)"
+  },
+  "limitations": "Reviewed locations can change in the first hours; the engine's USGS feed only lists bigger quakes.",
+  "adapter": "cities/milan/adapters/science/ingv.ts"
+ }
+]

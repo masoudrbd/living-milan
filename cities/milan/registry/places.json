@@ -1,0 +1,26 @@
+[
+ {
+  "id": "osm-opening-hours",
+  "name": "Open now: places with OpenStreetMap opening hours",
+  "provider": "OpenStreetMap contributors via Overpass API",
+  "category": "places",
+  "docs": "https://wiki.openstreetmap.org/wiki/Key:opening_hours",
+  "endpoint": "https://overpass-api.de/api/interpreter (fallbacks overpass.kumi.systems, overpass.private.coffee; OVERPASS_URL first if set)",
+  "dataType": "Overpass JSON, evaluated with the opening_hours library (LGPL-3.0)",
+  "coverage": "Milan city box: museums, monuments, churches, parks, pharmacies, supermarkets, libraries, cinemas/theatres, cafés/restaurants, shops",
+  "auth": "none",
+  "pricing": "free",
+  "rateLimit": "public instances ask for modest use: one query a day here",
+  "updateFrequency": "list refreshed daily; open/closed re-evaluated every 5 min",
+  "observedLatency": null,
+  "license": "ODbL 1.0 (© OpenStreetMap contributors)",
+  "class": "scheduled",
+  "status": "integrated",
+  "tested": {
+   "at": "2026-12-14",
+   "result": "overpass-api.de was at capacity (502) and kumi briefly busy; private.coffee answered: 560 places picked, 558 with readable hours (69 open at 22:30 CET Monday)"
+  },
+  "limitations": "Hours are as mapped; holiday closures not in the tag are unknown. Bounded to about 600 places, Wikidata-tagged ones first. Hours rules the strict grammar rejects are skipped when they only add closures (marked partial).",
+  "adapter": "cities/milan/adapters/places/opening-hours.ts"
+ }
+]

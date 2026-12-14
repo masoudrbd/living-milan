@@ -168,18 +168,31 @@ export function stopName(s: string): string {
   return t.split(/\s+/).map((w, i) => caps.has(w) ? w.toUpperCase() : i && small.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
-// one network per mode set, shared by the feeds that use it, rebuilt once a day
-const nets = new Map<string, { date: string; tried: number; net?: AtmNet; building?: Promise<AtmNet> }>();
-export async function atmNet(fetchZip: () => Promise<Buffer>, types: number[], log: (m: string) => void): Promise<AtmNet> {
-  const key = types.join(','), date = localDate(), now = Date.now();
+// one network per timetable and mode set, shared by the feeds that use it, rebuilt once a day
+const nets = new Map<string, { date: string; tried: number; net?: AtmNet; error?: Error; building?: Promise<AtmNet> }>();
+/**
+ * A timetable's network for today, built at most once a day. A failed build keeps the previous network if there is one;
+ * either way it is not tried again for an hour, so an expired or broken feed costs one download an hour, not one a poll.
+ */
+export async function sharedNet(name: string, fetchZip: () => Promise<Buffer>, types: number[], log: (m: string) => void, build: (zip: Buffer, types: number[], date: string) => Promise<AtmNet> = buildNet): Promise<AtmNet> {
+  const key = name + ':' + types.join(','), date = localDate(), now = Date.now();
   let e = nets.get(key); if (!e) nets.set(key, (e = { date: '', tried: 0 }));
   if (e.net && e.date === date) return e.net;
   if (e.building) return e.building;
-  // a failed build keeps the old timetable and is tried again after an hour
-  if (e.net && now - e.tried < 3600e3) return e.net;
+  if (now - e.tried < 3600e3) { if (e.net) return e.net; if (e.error) throw e.error; }
   e.tried = now;
-  e.building = fetchZip().then((zip) => buildNet(zip, types, date)).then((net) => { e!.net = net; e!.date = date; log(`ATM timetable for ${date}: ${net.trips.length} trips`); return net; })
-    .catch((err) => { if (e!.net) { log('ATM timetable refresh failed: ' + err.message); return e!.net; } throw err; })
+  e.building = fetchZip().then((zip) => build(zip, types, date)).then((net) => { e!.net = net; e!.date = date; e!.error = undefined; log(`${name} timetable for ${date}: ${net.trips.length} trips`); return net; })
+    .catch((err) => { e!.error = err; if (e!.net) { log(`${name} timetable refresh failed: ${err.message}`); return e!.net; } throw err; })
     .finally(() => { e!.building = undefined; });
   return e.building;
+}
+export const atmNet = (fetchZip: () => Promise<Buffer>, types: number[], log: (m: string) => void) => sharedNet('ATM', fetchZip, types, log);
+
+/** First and last service dates (YYYYMMDD) a GTFS zip covers, from calendar.txt and calendar_dates.txt. */
+export function calendarRange(zip: Buffer): { first?: string; last?: string } {
+  const z = zipEntries(zip), ds: string[] = [];
+  for (const c of csv(zipText(zip, z, 'calendar.txt'))) ds.push(c.start_date, c.end_date);
+  for (const c of csv(zipText(zip, z, 'calendar_dates.txt'))) if (c.exception_type === '1') ds.push(c.date);
+  const ok = ds.filter((d) => /^\d{8}$/.test(d)).sort();
+  return { first: ok[0], last: ok.at(-1) };
 }
