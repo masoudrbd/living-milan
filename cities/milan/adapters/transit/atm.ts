@@ -1,3 +1,4 @@
+import { strikeNote } from '../civic/strikes.ts';
 import { defineAdapter, type AdapterContext } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { atmNet, place, stopName, ATM_GTFS, ATM_URL, METRO_COLOR, METRO_NAME, TRAM_COLOR, type AtmNet } from './_atm.ts';
@@ -43,8 +44,8 @@ const mode = (id: string, type: number) => defineAdapter({
   intervalMs: 15e3,
   staleAfterMs: 15 * 60e3,
   async poll(ctx) {
-    const net = await atmNet(zip(ctx), MODES, ctx.log);
-    ctx.setEntities(vehicles(net, type, id, Date.now()));
+    const net = await atmNet(zip(ctx), MODES, ctx.log), now = Date.now(), note = strikeNote(ctx, 'atm', now);
+    ctx.setEntities(vehicles(net, type, id, now).map((e) => (note ? { ...e, label: e.label + ' \u00b7 ' + (note.startsWith('Strike under way') ? 'Strike now' : 'Strike today') } : e)));
   },
 });
 
@@ -56,7 +57,7 @@ export default defineAdapter([
     id: 'atm-stations',
     intervalMs: 6 * 3600e3,
     async poll(ctx) {
-      const net = await atmNet(zip(ctx), MODES, ctx.log), by = new Map<string, { name: string; lat: number[]; lon: number[]; lines: Set<string>; ids: string[] }>();
+      const net = await atmNet(zip(ctx), MODES, ctx.log), stNote = strikeNote(ctx, 'atm', Date.now()), by = new Map<string, { name: string; lat: number[]; lon: number[]; lines: Set<string>; ids: string[] }>();
       const used = new Map<number, Set<string>>();
       for (const t of net.trips) if (net.routes[t.route].type === 1) for (const s of t.stops) (used.get(s) ?? used.set(s, new Set()).get(s)!).add(t.route);
       for (const [i, lines] of used) {
@@ -73,7 +74,7 @@ export default defineAdapter([
         });
       }
       if (!out.length) throw new Error('no metro stations in bounds');
-      ctx.setEntities(out);
+      ctx.setEntities(stNote ? out.map((e) => ({ ...e, label: e.label + ' · ' + (stNote.startsWith('Strike under way') ? 'Strike now' : 'Strike today') })) : out);
     },
   },
 ]);

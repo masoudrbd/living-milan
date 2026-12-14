@@ -1,3 +1,4 @@
+import { strikeNote } from '../civic/strikes.ts';
 import { defineAdapter, localDate, type AdapterContext } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { buildNet, calendarRange, place, sharedNet, stopName } from './_atm.ts';
@@ -45,6 +46,7 @@ export default defineAdapter({
         props: { route: trip.route, routeName: `${short} ${r.long}`.trim(), color: r.color, to: trip.head ? stopName(trip.head) : undefined, status: p.status, stop: stopName((p.stop ?? p.next).name), agency: 'Trenord', note: 'Position from the timetable, not a live report', url: TRENORD_URL },
       });
     }
-    ctx.setEntities(out);
+    const note = strikeNote(ctx, 'rail', now);
+    ctx.setEntities(note ? out.map((e) => ({ ...e, label: e.label + ' \u00b7 ' + (note.startsWith('Strike under way') ? 'Strike now' : 'Strike today') })) : out);
   },
 });
