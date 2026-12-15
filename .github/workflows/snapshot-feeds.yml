@@ -5,7 +5,8 @@
 # Feeds whose secret is missing (FOOTBALL_DATA_API_KEY, EBIRD_API_KEY, AISHUB_USERNAME ...) are skipped and shown as dormant.
 # Robustness: retries with backoff on every network step, lftp with a curl fallback, no overlapping runs, timeouts, a job
 # summary, and ONE issue "Snapshot status" opened on failure and closed when healthy. Never deletes anything remote.
-# Cost: about 2 minutes a run; free on a public repository.
+# Each run also starts the next one (tools/publish/chain.sh) so the snapshot keeps coming even when GitHub skips the cron.
+# Cost: about 15 minutes of runner time per run (mostly waiting); free on a public repository.
 name: snapshot feeds
 run-name: "snapshot feeds (${{ github.event_name == 'schedule' && 'cron' || 'manual' }}${{ inputs.dry_run && ', dry run' || '' }}${{ inputs.reason && format(', {0}', inputs.reason) || '' }})"
 on:
@@ -29,19 +30,21 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: write
 concurrency:
   group: snapshot-feeds
   cancel-in-progress: false
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CITY: milan
       GH_TOKEN: ${{ github.token }}
       DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
       TRANSPORT: ${{ inputs.transport || 'auto' }}
     steps:
+      - run: echo "RUN_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
@@ -120,3 +123,11 @@ jobs:
           cat /tmp/body.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$JOB_STATUS" != success ]; then bash tools/publish/report.sh failed /tmp/body.md
           elif [ -z "$DRY" ]; then bash tools/publish/report.sh healthy /tmp/body.md; fi
+      # The cron is best effort (and may not run at all in a fork): each run starts the next one about 15 minutes after its own
+      # start, so there is one chain. Repository variable SNAPSHOT_CHAIN=off stops it; the watchdog also restarts a stale snapshot.
+      - name: Start the next run
+        if: ${{ always() && !inputs.dry_run && vars.SNAPSHOT_CHAIN != 'off' }}
+        timeout-minutes: 18
+        env:
+          SNAPSHOT_CHAIN: ${{ vars.SNAPSHOT_CHAIN }}
+        run: bash tools/publish/chain.sh
