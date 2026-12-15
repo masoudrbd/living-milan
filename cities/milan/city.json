@@ -37,11 +37,11 @@
     ],
     [
       "Greater Milan, Pavia to Monza",
-      { "x": 0, "z": 8000, "dist": 82000, "az": 0, "tilt": 50 }
+      { "x": 1500, "z": 10500, "dist": 150000, "az": 0, "tilt": 72 }
     ],
     [
       "Pavia",
-      { "x": -2600, "z": 31000, "dist": 2600, "az": 20, "tilt": 34 }
+      { "x": -2700, "z": 30900, "dist": 2600, "az": 20, "tilt": 34 }
     ],
     [
       "Monza",
