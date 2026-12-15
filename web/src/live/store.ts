@@ -1,6 +1,6 @@
 import type { CityEvent, Delta, Entity, EnvReading, Observation, SourceHealth } from '../../../shared/model.ts';
 import { api, LIVE, SNAPSHOT } from '../paths.ts';
-import { scheduledAt, type Schedule } from '../../../shared/schedule.ts';
+import { scheduledAt, type Placer, type Schedule } from '../../../shared/schedule.ts';
 
 type Fn = () => void;
 /** Client mirror of the server's state, kept in step over Server-Sent Events. */
@@ -23,7 +23,7 @@ export class Live {
   }
   private dog: any = 0;
   // ---- snapshot mode: a static copy reads data/*.json (npm run snapshot) and keeps scheduled vehicles moving from the timetable window
-  private pulling = false; private gen = 0; private sched: Schedule | null = null; private schedIds = new Set<string>();
+  /** keeps timetable positions on the route lines once city/shapes.json is loaded */ place?: Placer; private pulling = false; private gen = 0; private sched: Schedule | null = null; private schedIds = new Set<string>();
   private async pull() {
     const get = async (f: string) => { const r = await fetch(SNAPSHOT + f, { cache: 'no-store' }); if (!r.ok) throw new Error(f + ' ' + r.status); return r.json(); };
     try {
@@ -33,7 +33,7 @@ export class Live {
         const now = Date.now(), covered = new Set(sch?.routes.map((r) => r.src) ?? []);
         // vehicles the timetable covers come from it; anything else is shown as the snapshot saw it, for 20 minutes past its own expiry
         d.up = (d.up ?? []).filter((e) => !covered.has(e.source) && (!e.expires || e.expires > now - 20 * 60e3));
-        const sc = sch ? scheduledAt(sch, now) : []; d.up.push(...sc); d.now = now;
+        const sc = sch ? scheduledAt(sch, now, this.place) : []; d.up.push(...sc); d.now = now;
         this.sched = sch; this.schedIds = new Set(sc.map((e) => e.id)); this.gen = this.updated = m.generated; this.mode = 'snapshot';
         this.snapshot(d);
       }
@@ -42,7 +42,7 @@ export class Live {
   }
   private moveScheduled() {
     if (!this.sched) return; const now = Date.now(), ids = new Set<string>();
-    for (const e of scheduledAt(this.sched, now)) { ids.add(e.id); const fresh = !this.entities.has(e.id); this.entities.set(e.id, e); this.onEntity.forEach((f) => f(e, fresh)); }
+    for (const e of scheduledAt(this.sched, now, this.place)) { ids.add(e.id); const fresh = !this.entities.has(e.id); this.entities.set(e.id, e); this.onEntity.forEach((f) => f(e, fresh)); }
     for (const id of this.schedIds) if (!ids.has(id)) { this.entities.delete(id); this.onDrop.forEach((f) => f(id)); }
     this.schedIds = ids;
   }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scheduledAt, type Schedule } from '../shared/schedule.ts';
+import { routePlacer } from '../shared/routelines.ts';
+import { toLat, toLon, toX, toZ } from '../shared/geo.ts';
 
 const t0 = Date.UTC(2026, 11, 15, 8, 0, 0);
 const s: Schedule = {
@@ -23,5 +25,30 @@ describe('scheduledAt', () => {
   it('drops it before its first and after its last stop', () => {
     expect(scheduledAt(s, t0 - 1000)).toHaveLength(0);
     expect(scheduledAt(s, t0 + 301e3)).toHaveLength(0);
+  });
+});
+
+describe('scheduledAt along route lines (routePlacer)', () => {
+  // an L-shaped street: east 400 m, then south 400 m; stops at both ends, so the straight line cuts across the block
+  const P = (x: number, z: number): [number, number, string] => [toLat(z), toLon(x), x + ',' + z];
+  const L = (pts: [number, number][]) => [0, ...pts.flatMap(([x, z]) => [x, z, -1])];
+  const bus = (route: string) => ({ src: 'atm-buses', kind: 'bus' as const, label: 'Bus ' + route, to: false, route, name: 'Bus ' + route, agency: 'ATM', url: 'https://www.atm.it/' });
+  const sb: Schedule = {
+    v: 1, t0, from: t0, to: t0 + 3600e3,
+    stops: [P(0, 0), P(400, 400), P(3000, 3000), P(3300, 3000)],
+    routes: [bus('90'), bus('91'), bus('92')],
+    trips: [[0, 'A', t0, '', [0, 1], [0, 100], [0, 100]], [1, 'B', t0, '', [0, 1], [0, 100], [0, 100]], [2, 'C', t0, '', [1, 2], [0, 100], [0, 100]]],
+  };
+  const place = routePlacer({ bus: { '90': [L([[0, 0], [400, 0], [400, 400]])] } });
+  const at = (id: string) => scheduledAt(sb, t0 + 50e3, place).find((e) => e.id.includes(':' + id + ':'))!;
+  it('follows its own line round the corner instead of cutting across', () => {
+    const e = at('A'); expect(toX(e.lon)).toBeCloseTo(400, 0); expect(toZ(e.lat)).toBeCloseTo(0, 0);
+    const s = scheduledAt(sb, t0 + 50e3).find((e) => e.id.includes(':A:'))!; expect(toX(s.lon)).toBeCloseTo(200, 0); expect(toZ(s.lat)).toBeCloseTo(200, 0);
+  });
+  it('uses another line through both stops when its own has none', () => {
+    const e = at('B'); expect(toX(e.lon)).toBeCloseTo(400, 0); expect(toZ(e.lat)).toBeCloseTo(0, 0);
+  });
+  it('keeps the straight line where no line passes both stops', () => {
+    const e = at('C'); expect(toX(e.lon)).toBeCloseTo(1700, 0); expect(toZ(e.lat)).toBeCloseTo(1700, 0);
   });
 });
