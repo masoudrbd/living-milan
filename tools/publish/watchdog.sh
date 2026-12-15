@@ -8,7 +8,7 @@ R=${GITHUB_REPOSITORY:?}; MAX=${PUBLISH_MAX_ATTEMPTS:-3}; WF=publish-static.yml
 why=(); notes=()
 runs=$(retry 3 gh run list --repo "$R" --workflow $WF -L 60 --json databaseId,status,conclusion,createdAt,displayTitle)
 # real runs: preview or production, not a dry run (titles look like "publish static (preview)" or "(preview, watchdog)")
-real='[.[]|select(.displayTitle|test("^publish static \\((preview|production)(, [a-z]+)?\\)$"))]'
+real='[.[]|select(.displayTitle|test("^publish static \\((preview|production)(, [a-z0-9-]+)?\\)$"))]'
 last=$(jq -r "$real|map(select(.status==\"completed\"))|first|if . then \"\\(.databaseId) \\(.conclusion) \\(.createdAt)\" else \"\" end" <<<"$runs")
 lastok=$(jq -r "$real|map(select(.conclusion==\"success\"))|first|.createdAt // \"\"" <<<"$runs")
 if [ -z "$last" ]; then why+=("no completed publish run yet")
