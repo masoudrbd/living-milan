@@ -4,7 +4,7 @@
   "name": "Milan",
   "title": "Living Milan",
   "region": "Milan and its metropolitan area",
-  "description": "A miniature Milan, from the Duomo to the Navigli and Linate, moving with the live data of the city and the sky above it.",
+  "description": "A miniature Milan, from the Duomo to the Navigli and Linate and out to Pavia, Monza and Lodi, moving with the live data of the city and the sky above it.",
   "tz": "Europe/Rome",
   "center": { "lat": 45.4642, "lon": 9.19 },
   "bounds": { "south": 45.15, "west": 8.85, "north": 45.65, "east": 9.55 },

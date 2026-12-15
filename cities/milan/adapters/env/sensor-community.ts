@@ -12,7 +12,7 @@ export default defineAdapter({
   id: 'sensor-community',
   intervalMs: 5 * 60e3,
   async poll(ctx) {
-    const d = await ctx.json<any[]>(`https://data.sensor.community/airrohr/v1/filter/area=${CENTER.lat},${CENTER.lon},20`, { timeoutMs: 30000 });
+    const d = await ctx.json<any[]>(`https://data.sensor.community/airrohr/v1/filter/area=${CENTER.lat},${CENTER.lon},40`, { timeoutMs: 30000 });
     const by = new Map<string, { lat: number; lon: number; t: number; rows: Map<string, [string, number, string]> }>();
     for (const s of d.sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1))) {
       const lat = +s.location.latitude, lon = +s.location.longitude, t = Date.parse(s.timestamp.replace(' ', 'T') + 'Z'); if (+s.location.indoor || !inBounds(lat, lon)) continue;

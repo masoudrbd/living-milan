@@ -1,6 +1,5 @@
 import opening_hours from 'opening_hours';
 import { defineAdapter, localDate, localOffsetMs, localTime, type AdapterContext } from '../../../../server/src/core/adapter.ts';
-import { CITY } from '../../../../shared/city.ts';
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 
 /**
@@ -15,16 +14,32 @@ const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.k
 const MAX = 600, DAY = 24 * 3600e3;
 const NOMINATIM = { lat: 45.4642, lon: 9.19, address: { country_code: 'it', state: 'Lombardia' } };
 
-/** Overpass QL for named features with opening hours inside the city box. */
-export function query(b: { south: number; west: number; north: number; east: number }): string {
-  const bb = `(${b.south},${b.west},${b.north},${b.east})`, f = '["opening_hours"]["name"]';
-  return `[out:json][timeout:120];(
-nwr${f}["amenity"~"^(pharmacy|restaurant|cafe|bar|ice_cream|library|cinema|theatre|place_of_worship|post_office|marketplace|townhall|arts_centre)$"]${bb};
-nwr${f}["shop"~"^(supermarket|bakery|books|convenience|department_store|mall|chemist|florist|deli|pastry|wine|clothes|music)$"]${bb};
-nwr${f}["tourism"~"^(museum|gallery|attraction|zoo|viewpoint)$"]${bb};
-nwr${f}["leisure"~"^(park|garden|swimming_pool|sports_centre)$"]${bb};
-nwr${f}["historic"]${bb};
-);out tags center qt;`;
+type Box = { south: number; west: number; north: number; east: number };
+/**
+ * Where places are fetched: the city box grew to the whole metropolitan area (Pavia to Monza, about 55 km), and asking
+ * Overpass for all of it returns several times more than the list keeps. So the query covers Milan itself and the
+ * centres of Pavia, Monza and Lodi only; the list stays capped at MAX either way.
+ */
+export const AREAS: Box[] = [
+  { south: 45.3383, west: 9.0107, north: 45.5901, east: 9.3693 }, // Milan
+  { south: 45.165, west: 9.13, north: 45.2, east: 9.175 }, // Pavia
+  { south: 45.57, west: 9.255, north: 45.595, east: 9.29 }, // Monza
+  { south: 45.305, west: 9.49, north: 45.322, east: 9.515 }, // Lodi
+];
+/** Overpass QL for named features with opening hours inside one box or several. */
+export function query(boxes: Box | Box[]): string {
+  const f = '["opening_hours"]["name"]', parts: string[] = [];
+  for (const b of Array.isArray(boxes) ? boxes : [boxes]) {
+    const bb = `(${b.south},${b.west},${b.north},${b.east})`;
+    parts.push(
+      `nwr${f}["amenity"~"^(pharmacy|restaurant|cafe|bar|ice_cream|library|cinema|theatre|place_of_worship|post_office|marketplace|townhall|arts_centre)$"]${bb};`,
+      `nwr${f}["shop"~"^(supermarket|bakery|books|convenience|department_store|mall|chemist|florist|deli|pastry|wine|clothes|music)$"]${bb};`,
+      `nwr${f}["tourism"~"^(museum|gallery|attraction|zoo|viewpoint)$"]${bb};`,
+      `nwr${f}["leisure"~"^(park|garden|swimming_pool|sports_centre)$"]${bb};`,
+      `nwr${f}["historic"]${bb};`,
+    );
+  }
+  return `[out:json][timeout:120];(\n${parts.join('\n')}\n);out tags center qt;`;
 }
 
 export type Category = 'museum' | 'monument' | 'church' | 'park' | 'pharmacy' | 'supermarket' | 'library' | 'food' | 'shop' | 'culture' | 'civic';
@@ -97,7 +112,7 @@ const VERB_MID = (v: string) => v + ' at midnight';
 const VERB_AT = (v: string, day: string, h: string) => v + ' ' + day + 'at ' + h;
 
 let places: Place[] | undefined, fetched = 0, failedAt = 0;
-async function load(ctx: AdapterContext, bounds: { south: number; west: number; north: number; east: number }) {
+async function load(ctx: AdapterContext, bounds: Box | Box[]) {
   const cached = ctx.cacheGet<{ at: number; places: Place[] }>('places');
   if (!places && cached?.places?.length) { places = cached.places; fetched = cached.at; }
   if (places && Date.now() - fetched < DAY) return;
@@ -127,7 +142,7 @@ export default defineAdapter({
   staleAfterMs: 3 * DAY,
   optional: ['OVERPASS_URL'],
   async poll(ctx) {
-    await load(ctx, CITY.bounds);
+    await load(ctx, AREAS);
     const now = Date.now(), out: Entity[] = [];
     for (const p of places!) {
       const s = evaluate(p.hours, now); if (!s) continue;
