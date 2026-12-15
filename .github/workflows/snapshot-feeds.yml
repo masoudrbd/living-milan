@@ -1,0 +1,122 @@
+# Snapshot mode for the static copy at https://masoudbanafsheh.com/wp-content/living-milan/ (no Node server there).
+# Every 15 minutes (GitHub's cron is best effort and often runs late or skips slots) and on demand: poll every feed once
+# (npm run snapshot), then upload ONLY the files in data/ to wp-content/living-milan/data/ with the wp-content SFTP account
+# (secrets SFTP_HOST, SFTP_PORT, SFTP_USER, SFTP_PASS; that account's root is /public/wp-content), and check them over HTTPS.
+# Feeds whose secret is missing (FOOTBALL_DATA_API_KEY, EBIRD_API_KEY, AISHUB_USERNAME ...) are skipped and shown as dormant.
+# Robustness: retries with backoff on every network step, lftp with a curl fallback, no overlapping runs, timeouts, a job
+# summary, and ONE issue "Snapshot status" opened on failure and closed when healthy. Never deletes anything remote.
+# Cost: about 2 minutes a run; free on a public repository.
+name: snapshot feeds
+run-name: "snapshot feeds (${{ github.event_name == 'schedule' && 'cron' || 'manual' }}${{ inputs.dry_run && ', dry run' || '' }}${{ inputs.reason && format(', {0}', inputs.reason) || '' }})"
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: make the snapshot, upload nothing"
+        type: boolean
+        default: false
+      transport:
+        description: "auto uses lftp and falls back to curl"
+        type: choice
+        options: [auto, lftp, curl]
+        default: auto
+      reason:
+        description: "Free word shown in the run name (the watchdog sets: watchdog)"
+        type: string
+        default: ""
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: snapshot-feeds
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CITY: milan
+      GH_TOKEN: ${{ github.token }}
+      DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+      TRANSPORT: ${{ inputs.transport || 'auto' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        id: install
+        timeout-minutes: 8
+        run: |
+          . tools/publish/lib.sh
+          retry 3 npm ci --omit=dev --no-audit --no-fund
+          command -v lftp >/dev/null || { retry 3 sudo apt-get update -qq; retry 3 sudo apt-get install -y -qq lftp; } || echo "::warning::no lftp; curl will be used"
+          echo "day=$(TZ=Europe/Rome date +%F)" >> "$GITHUB_OUTPUT"
+      # the day's GTFS zips (about 60 MB) once a day; the small cache database of slow sources from the previous run
+      - uses: actions/cache@v4
+        with:
+          path: .snapshot-cache/*.zip
+          key: snapshot-zips-${{ steps.install.outputs.day }}
+      - uses: actions/cache@v4
+        with:
+          path: .snapshot-cache/cache.db
+          key: snapshot-db-${{ github.run_id }}
+          restore-keys: snapshot-db-
+      - name: Snapshot the feeds
+        id: snap
+        timeout-minutes: 10
+        env:
+          # optional: feeds that need these stay dormant when they are not set
+          FOOTBALL_DATA_API_KEY: ${{ secrets.FOOTBALL_DATA_API_KEY }}
+          EBIRD_API_KEY: ${{ secrets.EBIRD_API_KEY }}
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+          AISHUB_USERNAME: ${{ secrets.AISHUB_USERNAME }}
+          SNAPSHOT_TIMEOUT_S: "240"
+        run: |
+          . tools/publish/lib.sh
+          # a run where too few sources answered (network trouble) is retried once after a pause
+          retry 2 npm run -s snapshot
+      - name: Upload data/
+        id: upload
+        timeout-minutes: 8
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USER: ${{ secrets.SFTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.SFTP_PASS }}
+        run: |
+          [ -n "$SFTP_HOST" ] && [ -n "$SFTP_USER" ] && [ -n "$LFTP_PASSWORD" ] || { echo "::error::SFTP secrets are not set"; exit 1; }
+          bash tools/publish/snapshot-upload.sh
+      - name: Verify over HTTPS
+        id: verify
+        if: ${{ !inputs.dry_run }}
+        timeout-minutes: 5
+        run: python3 tools/publish/verify-snapshot.py --local data/snapshot-out/manifest.json --report snapshot-report.md
+      - name: Summary and status issue
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          ISSUE_TITLE: Snapshot status
+          QUIET_REPEAT: "1"
+        run: |
+          {
+            echo "## snapshot feeds${DRY:+ (dry run)}"
+            echo
+            echo "- result: **$JOB_STATUS**"
+            echo "- steps: snapshot ${{ steps.snap.outcome }}, upload ${{ steps.upload.outcome }} (${{ steps.upload.outputs.transport || 'n/a' }}), verify ${{ steps.verify.outcome }}"
+            echo "- app: https://masoudbanafsheh.com/wp-content/living-milan/"
+            if [ -f data/snapshot-out/manifest.json ]; then
+              echo
+              echo "| source | state | entities | events | note |"
+              echo "|---|---|---|---|---|"
+              jq -r '.sources|to_entries[]|"| \(.key) | \(.value.state)\(if .value.reused then " (reused)" else "" end) | \(.value.entities) | \(.value.events) | \((.value.error // (if .value.missing then "needs " + (.value.missing|join(",")) else "" end))|gsub("[|]";"/")|.[0:120]) |"' data/snapshot-out/manifest.json
+            fi
+            echo
+            [ -f snapshot-report.md ] && cat snapshot-report.md
+          } > /tmp/body.md
+          cat /tmp/body.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$JOB_STATUS" != success ]; then bash tools/publish/report.sh failed /tmp/body.md
+          elif [ -z "$DRY" ]; then bash tools/publish/report.sh healthy /tmp/body.md; fi

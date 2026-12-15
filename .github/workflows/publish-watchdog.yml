@@ -1,4 +1,5 @@
-# Watchdog for the preview publish (every 6 hours, and on demand). Checks the live preview files over HTTPS against the bundle,
+# Watchdog for the preview publish and the feed snapshot (every 2 hours, and on demand). A snapshot older than 2 hours
+# (SNAPSHOT_MAX_AGE_MIN) or incomplete marks it unhealthy and dispatches "snapshot feeds" (same 24 h cap). Checks the live preview files over HTTPS against the bundle,
 # the last real "publish static" run, and whether the bundle is newer than the last success. If something is wrong it
 # dispatches "publish static" in PREVIEW mode only (never production), at most PUBLISH_MAX_ATTEMPTS (repository variable,
 # default 3) watchdog dispatches per 24 hours, and not while a publish run is queued or running. It keeps the single issue
@@ -7,7 +8,7 @@
 name: publish watchdog
 on:
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "23 */2 * * *"
   workflow_dispatch:
 permissions:
   contents: read
