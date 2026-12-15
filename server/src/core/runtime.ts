@@ -39,6 +39,7 @@ export class Runner {
       cacheGet: (k) => db?.kvGet(id + ':' + k), cacheSet: (k, v, ttl) => db?.kvSet(id + ':' + k, v, ttl),
       secret: (n) => (allowed.has(n) ? env[n] || undefined : undefined),
       alive: () => this.ok(),
+      note: (m) => { if (m) this.health.note = m; else delete this.health.note; },
       log: (m) => console.log(`[${id}] ${m}`),
       signal: this.abort.signal,
     };

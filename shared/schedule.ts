@@ -5,7 +5,7 @@ import type { Entity, EntityKind } from './model.ts';
  * keep scheduled vehicles (metro, trams, buses, trains) moving between snapshots. Positions follow the server's rule for
  * scheduled vehicles: at a stop between its arrival and departure, otherwise on a straight line between two stops.
  */
-export interface SchedRoute { src: string; kind: EntityKind; label: string; /** add " to <headsign>" to the label */ to: boolean; route: string; name: string; color?: string; agency: string; url: string }
+export interface SchedRoute { src: string; kind: EntityKind; label: string; /** add " to <headsign>" to the label */ to: boolean; route: string; name: string; color?: string; agency: string; url: string; /** replaces the usual note under a vehicle, e.g. when the timetable is out of date */ note?: string }
 /** [route index, trip id, service day (epoch ms), headsign, stop indexes, arrivals, departures]; times in seconds after Schedule.t0 */
 export type SchedTrip = [number, string, number, string, number[], number[], number[]];
 export interface Schedule { v: 1; /** epoch ms the times count from */ t0: number; /** window covered, epoch ms */ from: number; to: number; stops: [number, number, string][]; routes: SchedRoute[]; trips: SchedTrip[] }
@@ -35,7 +35,7 @@ export function scheduledAt(s: Schedule, now: number): Entity[] {
     out.push({
       id: `${r.src}:${id}:${day}`, kind: r.kind, source: r.src, basis: 'scheduled', label: r.to && head ? `${r.label} to ${head}` : r.label,
       lat, lon, heading, speed, t: now, expires: now + 90e3,
-      props: { route: r.route, routeName: r.name, color: r.color, to: head || undefined, status, stop, agency: r.agency, note: 'Position from the timetable, not a live report', url: r.url },
+      props: { route: r.route, routeName: r.name, color: r.color, to: head || undefined, status, stop, agency: r.agency, note: r.note ?? 'Position from the timetable, not a live report', url: r.url },
     } as Entity);
   }
   return out;

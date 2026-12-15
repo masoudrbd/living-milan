@@ -3,6 +3,29 @@
   "gtfs": [
     "https://dati.comune.milano.it/gtfs.zip"
   ],
+  "full": [
+    [
+      45.3383,
+      9.0107,
+      45.5901,
+      9.3693
+    ],
+    [
+      45.155,
+      9.11,
+      45.215,
+      9.2
+    ]
+  ],
+  "townGround": 1500,
+  "rlHeights": [
+    [
+      45.155,
+      9.11,
+      45.215,
+      9.2
+    ]
+  ],
   "maxHeight": 260,
   "landmarks": [
     [

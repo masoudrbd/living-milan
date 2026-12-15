@@ -150,6 +150,8 @@ export interface SourceHealth {
   events: number;
   intervalMs: number;
   missing?: string[];
+  /** a caveat that does not make the source fail, e.g. a timetable that is out of date */
+  note?: string;
 }
 
 /** Changed fields only; `id` always present. */

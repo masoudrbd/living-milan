@@ -262,7 +262,7 @@ def skirt_edges(mesh, g, bx, hf, depth, mat):
 
 def ground_tile(tx, ty):
     x0, n0 = tx * TILE, ty * TILE; bx = box(x0, n0, x0 + TILE, n0 + TILE)
-    if not bx.intersects(LIMIT): return None
+    if not bx.intersects(LIMIT) or not wants_ground(tx, ty): return None
     land, oc, inl, wt, pr = land_water(bx)
     hasland = not land.is_empty and land.area > 1 or pr.area > 1
     if not hasland and inl.area < 1: return None
@@ -378,6 +378,25 @@ HTREE = STRtree([g for _, g in HOODS])
 # areas built up enough for town streets and lamps: the city's list, or every named area
 TOWNS = set(BAKE.get('dense') or [n for n, _ in HOODS])
 
+# Detail zones, optional. bake.json "full" lists boxes ([south, west, north, east]) that get every level of detail. Tiles
+# outside them are lighter, so a wide region stays small: mid and far buildings only (no full 'b' tile), a sparser tree
+# scatter, and 1 km ground only within "townGround" metres (default 1500) of a city or town; the 4 km far ground covers
+# the rest. Without "full" every tile is full, as before.
+FULL_T = None
+if BAKE.get('full'):
+    FULL_T = set()
+    for s_, w_, n_, e_ in BAKE['full']:
+        (a0, b0), (a1, b1) = [tuple(float(v) for v in fwd(lo, la)) for lo, la in ((w_, s_), (e_, n_))]
+        for tx_ in range(math.floor(a0 / TILE), math.floor(a1 / TILE) + 1):
+            for ty_ in range(math.floor(b0 / TILE), math.floor(b1 / TILE) + 1): FULL_T.add((tx_, ty_))
+TOWN_PTS = np.array([(x, y) for x, y, k, n, pop in L['place'] if k in ('city', 'town')] or [(1e9, 1e9)])
+TOWN_R = float(BAKE.get('townGround', 1500))
+def is_full(tx, ty): return FULL_T is None or (tx, ty) in FULL_T
+def wants_ground(tx, ty):
+    if is_full(tx, ty): return True
+    cx, cy = tx * TILE + TILE / 2, ty * TILE + TILE / 2
+    return bool((np.hypot(TOWN_PTS[:, 0] - cx, TOWN_PTS[:, 1] - cy) < TOWN_R + TILE * 0.71).any())
+
 def parse_num(s):
     m = re.search(r'[\d.]+', str(s or ''))
     return float(m.group(0)) if m else None
@@ -405,11 +424,12 @@ for g, t in L.get('part', []):
     PARTS.append((g if g.is_valid else g.buffer(0), h, mh or 0.0, t.get('name', '')))
 PTREE = STRtree([x[0].representative_point() for x in PARTS]) if PARTS else None
 
-# Measured heights from a local survey, optional: polygons with "h" (metres above ground) in <geo>/misc/heights.geojson,
+# Measured heights from a local survey, optional: polygons with "h" (metres above ground) in <geo>/misc/heights*.geojson,
 # which a city's own bake.sh can write. They are used where OpenStreetMap does not tag a height.
 HINT = []
-if os.path.exists(GEO + '/misc/heights.geojson'):
-    for f in json.load(open(GEO + '/misc/heights.geojson', encoding='utf8'))['features']:
+import glob as _glob
+for _hp in sorted(_glob.glob(GEO + '/misc/heights*.geojson')):
+    for f in json.load(open(_hp, encoding='utf8'))['features']:
         try: g = to_local(shapely.geometry.shape(f['geometry'])); hh = float(f['properties']['h'])
         except Exception: continue
         if hh > 1.5 and not g.is_empty: HINT.append((g if g.is_valid else g.buffer(0), hh))
@@ -608,7 +628,11 @@ def building_tile(tx, ty):
             emit_mid(p, z0, z0 + (h if sty else h * .9), sty, r, tint)
 
     out = None
-    if B.n:
+    full_t = is_full(tx, ty)
+    if B.n and not full_t:
+        if M.n: write(f'{OUT}/m/{tx}_{ty}.bin', {}, M.secs())
+        out = (tx, ty, 0, M.n)
+    elif B.n:
         nl = [''] * (len(names) + 1)
         for k, v in names.items(): nl[v] = k
         write(f'{OUT}/b/{tx}_{ty}.bin', {'names': nl}, {**B.secs(), 'info': np.clip(np.array(info), -32767, 32767).astype('i2')})
@@ -632,7 +656,7 @@ def building_tile(tx, ty):
         bm = rasterize([(g, 1) for g in kill if not g.is_empty], out_shape=(250, 250), transform=T4, dtype='u1').astype(bool) if kill else np.zeros((250, 250), bool)
         rng = np.random.default_rng((tx + 500) * 1009 + ty + 500)
         for k in canopy_hits:
-            poly, cls = AREAS[k]; step = CANOPY_DENSITY[cls]
+            poly, cls = AREAS[k]; step = CANOPY_DENSITY[cls] * (1.0 if full_t else 1.9)
             q = shapely.intersection(poly, bx)
             if q.is_empty or q.area < step * step * 0.4: continue
             shapely.prepare(q)
@@ -652,8 +676,8 @@ def building_tile(tx, ty):
             for px, py in zip(gx_, gy_):
                 th = (8.5 if cls == 'wood' else 6.5 if cls != 'scrub' else 4.2) + rng.uniform(0, 6.5 if cls == 'wood' else 4.0)
                 pts_list.append((float(px - x0), float(py - n0), float(th)))
-                if len(pts_list) >= 3200: break
-            if len(pts_list) >= 3200: break
+                if len(pts_list) >= (3200 if full_t else 900): break
+            if len(pts_list) >= (3200 if full_t else 900): break
 
     pts = np.array(pts_list, 'f4') if pts_list else np.zeros((0, 3), 'f4')
     tr = np.zeros((len(pts), 4), 'i2')
@@ -672,7 +696,7 @@ def building_tile(tx, ty):
         la[:, 2] = np.clip(np.round(-(li[:, 1] - on) * Q), -32767, 32767)
     if len(tr) or len(la): write(f'{OUT}/t/{tx}_{ty}.bin', {}, {'t': tr if len(tr) else None, 'l': la if len(la) else None})
     keep = [t for t in tall if t[5] - t[1] > 10 or t[6] > 320]
-    return (tx, ty, B.n, M.n, len(tr), len(la), keep)
+    return (tx, ty, B.n if full_t else 0, M.n, len(tr), len(la), keep)
 
 def run(job):
     k, tx, ty = job

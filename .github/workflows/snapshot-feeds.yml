@@ -112,7 +112,7 @@ jobs:
               echo
               echo "| source | state | entities | events | note |"
               echo "|---|---|---|---|---|"
-              jq -r '.sources|to_entries[]|"| \(.key) | \(.value.state)\(if .value.reused then " (reused)" else "" end) | \(.value.entities) | \(.value.events) | \((.value.error // (if .value.missing then "needs " + (.value.missing|join(",")) else "" end))|gsub("[|]";"/")|.[0:120]) |"' data/snapshot-out/manifest.json
+              jq -r '.sources|to_entries[]|"| \(.key) | \(.value.state)\(if .value.reused then " (reused)" else "" end) | \(.value.entities) | \(.value.events) | \((.value.error // .value.note // (if .value.missing then "needs " + (.value.missing|join(",")) else "" end))|gsub("[|]";"/")|.[0:120]) |"' data/snapshot-out/manifest.json
             fi
             echo
             [ -f snapshot-report.md ] && cat snapshot-report.md

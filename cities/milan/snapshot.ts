@@ -45,7 +45,7 @@ export async function SCHEDULE(from: number, to: number): Promise<Schedule> {
   } catch { /* the ATM feeds did not build a network in this run */ }
   try {
     const tn = await sharedNet('Trenord', none, [2], () => {});
-    add(tn, (rid) => { const r = tn.routes[rid]; if (!r) return undefined; const short = r.short || rid; return { src: 'trenord-trains', kind: 'commuter', label: short, to: true, route: rid, name: `${short} ${r.long}`.trim(), color: r.color, agency: 'Trenord', url: TRENORD_URL }; }, 0.03);
+    add(tn, (rid) => { const r = tn.routes[rid]; if (!r) return undefined; const short = r.short || rid; return { src: 'trenord-trains', kind: 'commuter', label: short, to: true, route: rid, name: `${short} ${r.long}`.trim(), color: r.color, agency: 'Trenord', url: TRENORD_URL, ...(tn.expired ? { note: `Position from an out-of-date timetable (expired ${tn.expired}) mapped onto today's weekday, not a live report` } : {}) }; }, 0.03);
   } catch { /* no Trenord network in this run */ }
   return s;
 }

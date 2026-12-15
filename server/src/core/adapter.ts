@@ -38,6 +38,8 @@ export interface AdapterContext {
   secret(name: string): string | undefined;
   /** Call when a stream receives data so health stays fresh. */
   alive(): void;
+  /** Say something about this source's health that is not a failure (shown in the sources panel); call with nothing to clear it. */
+  note?(message?: string): void;
   log(msg: string): void;
   signal: AbortSignal;
 }

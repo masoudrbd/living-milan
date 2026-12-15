@@ -26,8 +26,10 @@ import { CITY } from '../../shared/city.ts';
 import type { Schedule } from '../../shared/schedule.ts';
 
 loadEnv();
+// the timetable window can run past midnight: have the networks include the next service day
+process.env.NET_DAYS_AHEAD ??= '1';
 const OUT = resolve(ROOT, process.env.SNAPSHOT_OUT ?? 'data/snapshot-out'), CACHE = resolve(ROOT, process.env.SNAPSHOT_CACHE ?? '.snapshot-cache');
-const TIMEOUT = +(process.env.SNAPSHOT_TIMEOUT_S ?? 240) * 1000, WINDOW = +(process.env.SCHEDULE_MIN ?? 150) * 60e3;
+const TIMEOUT = +(process.env.SNAPSHOT_TIMEOUT_S ?? 240) * 1000, WINDOW = +(process.env.SCHEDULE_MIN ?? 360) * 60e3;
 const started = Date.now();
 mkdirSync(CACHE, { recursive: true });
 const db = new Db(join(CACHE, 'cache.db'));
@@ -50,7 +52,7 @@ for (const r of runners) {
 }
 
 const withTimeout = <T>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, j) => setTimeout(() => j(new Error('timed out')), ms).unref())]);
-const result: Record<string, { state: string; ms?: number; reused?: boolean; error?: string; missing?: string[] }> = {};
+const result: Record<string, { state: string; ms?: number; reused?: boolean; error?: string; note?: string; missing?: string[] }> = {};
 await Promise.all(runners.map(async (r, i) => {
   const a = r.adapter, missing = (a.requires ?? []).filter((k) => !process.env[k]);
   if (missing.length) { Object.assign(r.health, { state: 'dormant', missing }); store.setHealth({ ...r.health }); result[a.id] = { state: 'dormant', missing }; return; }
@@ -61,7 +63,7 @@ await Promise.all(runners.map(async (r, i) => {
   const t = Date.now();
   try { await withTimeout(r.tick(), TIMEOUT); } catch (e: any) { Object.assign(r.health, { state: 'error', error: String(e?.message ?? e) }); store.setHealth({ ...r.health }); }
   r.stop();
-  result[a.id] = { state: r.health.state, ms: Date.now() - t, ...(r.health.error ? { error: r.health.error } : {}) };
+  result[a.id] = { state: r.health.state, ms: Date.now() - t, ...(r.health.error ? { error: r.health.error } : {}), ...(r.health.note ? { note: r.health.note } : {}) };
 }));
 for (const r of runners) r.stop();
 

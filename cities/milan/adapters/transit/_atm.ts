@@ -22,7 +22,11 @@ export interface AtmTrip {
   /** stop indexes into Net.stops, and seconds after `day` */
   stops: Int32Array; arr: Int32Array; dep: Int32Array;
 }
-export interface AtmNet { at: number; date: string; routes: Record<string, AtmRoute>; stops: AtmStop[]; trips: AtmTrip[] }
+export interface AtmNet {
+  at: number; date: string; routes: Record<string, AtmRoute>; stops: AtmStop[]; trips: AtmTrip[];
+  /** set when the feed's calendar ended before today (YYYY-MM-DD of its last day): its trips are those of the same weekday on `ref` */
+  expired?: string; ref?: string;
+}
 
 /** Official line colours, for drawing; ATM's GTFS leaves route_color empty. */
 export const METRO_COLOR: Record<string, string> = { M1: '#E3001B', M2: '#00A651', M3: '#FCBE00', M4: '#004F9F', M5: '#A0569D' };
@@ -87,7 +91,9 @@ export function gtfsSeconds(s: string): number | undefined {
 /** Local midnight of a service day, as GTFS defines it (noon minus 12 hours, so DST days come out right). */
 export function serviceDay(date: string): number { return localTime(date + ' 12:00')! - 12 * 3600e3; }
 const ymd = (d: string) => d.replace(/-/g, '');
-const prevDate = (d: string) => new Date(Date.parse(d + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10);
+export const shiftDate = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const prevDate = (d: string) => shiftDate(d, -1);
+const isoOf = (s: string) => (s.length === 8 ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6) : s);
 
 /** service_ids running on a date (YYYY-MM-DD), from calendar.txt and calendar_dates.txt. */
 export function servicesOn(date: string, calendar: Record<string, string>[], dates: Record<string, string>[]): Set<string> {
@@ -99,8 +105,23 @@ export function servicesOn(date: string, calendar: Record<string, string>[], dat
 
 // ---- the network ----------------------------------------------------------------------------------
 
+/**
+ * For a timetable that ended before `date`: the day of its last four weeks that falls on the same weekday as `date`, to
+ * borrow its trips from. A day that ran a different set of services than that weekday usually does (a public holiday on the
+ * Sunday timetable, a strike) is passed over, so a Tuesday is not drawn from the Immacolata. Undefined when the calendar has no such day.
+ */
+export function sameWeekdayRef(calendar: Record<string, string>[], dates: Record<string, string>[], date: string, last: string): string | undefined {
+  const dow = new Date(date + 'T12:00:00Z').getUTCDay(); let d = isoOf(last); while (new Date(d + 'T12:00:00Z').getUTCDay() !== dow) d = shiftDate(d, -1);
+  // the services of each candidate day; the usual set for that weekday wins, newest first, so a one-off (a holiday that ran the Sunday
+  // timetable, a strike day) is passed over
+  const cand = [0, 1, 2, 3].map((k) => { const x = shiftDate(d, -7 * k), on = servicesOn(x, calendar, dates); return { d: x, sig: [...on].sort().join(','), n: on.size }; }).filter((c) => c.n > 0);
+  if (!cand.length) return undefined;
+  const votes = new Map<string, number>(); for (const c of cand) votes.set(c.sig, (votes.get(c.sig) ?? 0) + 1);
+  const top = Math.max(...votes.values()); return cand.find((c) => votes.get(c.sig) === top)!.d;
+}
+
 /** Build the day's trips of the given GTFS route types (0 tram, 1 metro) from the zip. */
-export async function buildNet(zip: Buffer, types: number[], date = localDate()): Promise<AtmNet> {
+export async function buildNet(zip: Buffer, types: number[], date = localDate(), opts: { as?: string; last?: string } = {}): Promise<AtmNet> {
   const z = zipEntries(zip), want = new Set(types);
   const routes: Record<string, AtmRoute> = {};
   for (const r of csv(zipText(zip, z, 'routes.txt'))) {
@@ -109,7 +130,11 @@ export async function buildNet(zip: Buffer, types: number[], date = localDate())
   }
   if (!Object.keys(routes).length) throw new Error('no routes of the wanted kinds in the GTFS');
   const calendar = csv(zipText(zip, z, 'calendar.txt')), cdates = csv(zipText(zip, z, 'calendar_dates.txt'));
-  const days = [prevDate(date), date].map((d) => ({ day: serviceDay(d), on: servicesOn(d, calendar, cdates) }));
+  // yesterday (trips running past midnight), today, and NET_DAYS_AHEAD days after it for a timetable window that crosses midnight.
+  // With opts.as the services of that other day stand in for today's (an expired timetable), the same weekday for the days after it.
+  const ahead = Math.max(0, Math.min(2, +(process.env.NET_DAYS_AHEAD ?? 0) || 0)), lastD = opts.last ? isoOf(opts.last) : '';
+  const svcDate = (k: number) => { if (!opts.as) return shiftDate(date, k); let s = shiftDate(opts.as, k); while (lastD && s > lastD) s = shiftDate(s, -7); return s; };
+  const days = [-1, ...Array.from({ length: ahead + 1 }, (_, i) => i)].map((k) => ({ day: serviceDay(shiftDate(date, k)), on: servicesOn(svcDate(k), calendar, cdates) }));
   // trip_id → its days and description; trips.txt is 26 MB unpacked, read whole once
   const meta = new Map<string, { route: string; head: string; dir: string; days: number[] }>();
   for (const t of csv(zipText(zip, z, 'trips.txt'))) {
@@ -141,8 +166,8 @@ export async function buildNet(zip: Buffer, types: number[], date = localDate())
     if ([...st].some((k) => !stops[k] || !Number.isFinite(stops[k].lat) || !stops[k].lat)) continue;
     for (const day of m.days) trips.push({ id, route: m.route, head: m.head, dir: m.dir, day, stops: st, arr, dep });
   }
-  if (!trips.length) throw new Error('no ' + types.join('/') + ' trips scheduled for ' + date);
-  return { at: Date.now(), date, routes, stops, trips };
+  if (!trips.length) throw new Error('no ' + types.join('/') + ' trips scheduled for ' + (opts.as ? opts.as + ' (standing in for ' + date + ')' : date));
+  return { at: Date.now(), date, routes, stops, trips, ...(opts.as ? { ref: opts.as, expired: isoOf(opts.last!) } : {}) };
 }
 
 export interface Placed { trip: AtmTrip; lat: number; lon: number; heading?: number; speed: number; stop?: AtmStop; next: AtmStop; status: 'STOPPED_AT' | 'IN_TRANSIT_TO' }
@@ -177,7 +202,8 @@ const nets = new Map<string, { date: string; tried: number; net?: AtmNet; error?
 export async function sharedNet(name: string, fetchZip: () => Promise<Buffer>, types: number[], log: (m: string) => void, build: (zip: Buffer, types: number[], date: string) => Promise<AtmNet> = buildNet): Promise<AtmNet> {
   const key = name + ':' + types.join(','), date = localDate(), now = Date.now();
   let e = nets.get(key); if (!e) nets.set(key, (e = { date: '', tried: 0 }));
-  if (e.net && e.date === date) return e.net;
+  // a network built from an expired timetable is looked at again every hour: a valid one takes over as soon as it is published
+  if (e.net && e.date === date && (!e.net.expired || now - e.tried < 3600e3)) return e.net;
   if (e.building) return e.building;
   if (now - e.tried < 3600e3) { if (e.net) return e.net; if (e.error) throw e.error; }
   e.tried = now;
@@ -188,6 +214,10 @@ export async function sharedNet(name: string, fetchZip: () => Promise<Buffer>, t
 }
 export const atmNet = (fetchZip: () => Promise<Buffer>, types: number[], log: (m: string) => void) => sharedNet('ATM', fetchZip, types, log);
 
+/** calendar.txt and calendar_dates.txt of a zip as rows. */
+export function csvRows(zip: Buffer): { calendar: Record<string, string>[]; dates: Record<string, string>[] } {
+  const z = zipEntries(zip); return { calendar: csv(zipText(zip, z, 'calendar.txt')), dates: csv(zipText(zip, z, 'calendar_dates.txt')) };
+}
 /** First and last service dates (YYYYMMDD) a GTFS zip covers, from calendar.txt and calendar_dates.txt. */
 export function calendarRange(zip: Buffer): { first?: string; last?: string } {
   const z = zipEntries(zip), ds: string[] = [];

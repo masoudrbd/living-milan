@@ -7,7 +7,7 @@
   "description": "A miniature Milan, from the Duomo to the Navigli and Linate, moving with the live data of the city and the sky above it.",
   "tz": "Europe/Rome",
   "center": { "lat": 45.4642, "lon": 9.19 },
-  "bounds": { "south": 45.3383, "west": 9.0107, "north": 45.5901, "east": 9.3693 },
+  "bounds": { "south": 45.15, "west": 8.85, "north": 45.65, "east": 9.55 },
   "air": { "lat": 45.45, "lon": 9.24, "nm": 40 },
   "airport": {
     "icao": "LIML",
@@ -34,6 +34,18 @@
     [
       "Whole city",
       { "x": 0, "z": 0, "dist": 30800, "az": 0, "tilt": 50 }
+    ],
+    [
+      "Greater Milan, Pavia to Monza",
+      { "x": 0, "z": 8000, "dist": 82000, "az": 0, "tilt": 50 }
+    ],
+    [
+      "Pavia",
+      { "x": -2600, "z": 31000, "dist": 2600, "az": 20, "tilt": 34 }
+    ],
+    [
+      "Monza",
+      { "x": 6600, "z": -13400, "dist": 3200, "az": 0, "tilt": 34 }
     ],
     [
       "Castello Sforzesco",
